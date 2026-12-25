@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WasteLens · Lunch planning</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5ed;color:#16372f;font:16px/1.5 "Segoe UI",Arial,sans-serif;--dark:#103d30;--line:#cdd6c6;--leaf:#d3ec87;--rust:#9b370e;margin:0}
+button,select,input{color:inherit;font:inherit;border:1px solid #a7b8a9;background:white;border-radius:9px;padding:.55em .76em;min-height:44px}button{font-weight:600;cursor:pointer}button:hover{background:#e4efce}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:solid 4px #d06800;outline-offset:3px}h1,h2,h3,p,ul,figure{margin:0}h1,h2,h3{line-height:1.12;letter-spacing:-.035em}h1{font-size:clamp(2rem,4vw,3rem)}h2{font-size:1.45rem}p{margin:.55em 0}.small,small{font-size:.91rem;line-height:1.43;color:#435b50}header{background:var(--dark);color:white}nav,.row,.bar,.brand,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:1.5em;font-weight:760;letter-spacing:-1px;gap:8px}nav,.bar,.line{justify-content:space-between}.wrap{width:min(1170px,93%);margin:auto}nav{padding:15px 0}nav button{background:transparent;color:white;border:0}nav button:hover{background:#275544}nav [aria-pressed=true],nav [aria-pressed=true]:hover{background:var(--leaf);color:#103d30}main{padding:34px 0}.bar{margin:0 0 24px}.bar p{margin:.38em 0 0}.main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:24px;align-items:start}.box{border-radius:19px;background:white;border:1px solid var(--line);overflow:hidden}.pad{padding:clamp(17px,2.3vw,28px)}.hero{background:var(--leaf);display:flex;align-items:center;justify-content:space-between;padding:clamp(19px,2.4vw,30px);gap:8px}.hero svg{width:39%;max-height:192px}.hero output{display:block;font:700 clamp(4.3em,8vw,7em)/1.06 Bahnschrift,"Segoe UI",sans-serif;letter-spacing:-.065em}.hero strong{font-size:1.25em;display:block}.hero h2{font-size:1.2em}.hero p{margin-bottom:0}.controls{display:grid;gap:16px}.controls label{display:grid;gap:6px;font-weight:600}.controls select,.controls input{width:100%;min-width:0}.controls label span{font-weight:400}.controls input[type=range]{padding:0;accent-color:#14604a;min-height:30px}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}hr{width:100%;border:0;border-top:1px solid var(--line);margin:0}.key{font-weight:700}#chart{margin:22px 0 16px;display:grid;gap:11px}.hist{display:grid;align-items:center;grid-template-columns:72px auto 44px;gap:10px;font-size:.93em;font-variant-numeric:tabular-nums}.rail{height:17px;background:#edf1e9;border-radius:4px;position:relative}.rail b{display:block;background:#34765c;height:100%;border-radius:4px}.rail b.hot{background:repeating-linear-gradient(120deg,#a34616 0 5px,#be5821 5px 9px)}.rail i{position:absolute;top:-5px;height:27px;width:3px;background:#15241f}
+.readout{background:#f0f5e7;border-radius:12px;padding:16px;margin-top:16px}.readout strong{display:block}.primary{background:var(--dark);color:white;border:1px solid var(--dark)}.primary:hover{background:#326a56}.sheet{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{border-bottom:1px solid var(--line);padding:12px 14px}td:first-child,th:first-child{text-align:left}th{background:#eff3e7}.block{margin-top:20px}summary{cursor:pointer;font-weight:650}details{padding:16px 0}.panel:focus{outline:none}footer{padding:24px 0;border-top:1px solid var(--line)}.notice{color:var(--rust);font-weight:600}.line b{font-size:1.25rem}#form label{display:grid;gap:4px;font-weight:bold}#form .row{align-items:end}#form input{max-width:100%}.tag{display:inline-block;background:#e6f2cd;border-radius:5px;padding:3px 8px;margin:4px 0}.risk{color:var(--rust)}[hidden]{display:none!important}
+@media(max-width:850px){.main{grid-template-columns:1fr}nav .row{gap:4px}nav button{font-size:.9rem}.hero svg{width:33%}.hero strong{font-size:1.06em}.box{min-width:0}.bar{gap:16px}main{padding-top:23px}.twocol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){nav .row{width:100%;justify-content:space-between}nav button{padding:.43em}.hero svg{width:31%}.hero output{font-size:3.8em}.hist{grid-template-columns:62px auto 35px}.controls,.controls label{min-width:0}.hero{overflow-wrap:anywhere}.hero svg{flex-shrink:0}.bar button{font-size:.9em}}
+@media print{header,button,.controls,footer,form{display:none!important}.main{display:block}.box{border:0}main{padding:0}details{display:none}table{font-size:12px}th,td{padding:4px}.hero svg{width:22%}}
+</style></head>
+<body>
+<header><nav class="wrap" aria-label="Workspace"><div class="brand"><svg viewBox="0 0 40 40" width="39" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#d3ec87"/><path d="M10 24Q5 11 29 8Q34 31 15 29L25 13L10 31" fill="#103d30"/></svg>WasteLens</div>
+<div class="row"><button data-page="plan" aria-pressed="true">Lunch plan</button><button data-page="cover" aria-pressed="false">Service check</button><button data-page="test" aria-pressed="false">Backtest</button><button data-page="log" aria-pressed="false">Meal log</button></div></nav></header>
+<main class="wrap"><div class="line"><div id="source" class="small"></div><a style="color:#125743;font-weight:700" href="evidence.html">Explore 155 real school days ↗</a></div>
+<div id="plan" class="panel" tabindex="-1">
+<div class="bar"><div><h1>How many lunches?</h1><p>Balance leftovers against the risk of running short.</p></div><button id="print">Print kitchen sheet</button></div>
+<div class="main"><section class="box">
+<div class="hero"><div aria-live="polite"><h2 id="day">Next lunch</h2><output id="qty">—</output><strong id="batchText"></strong><p id="budget"></p></div>
+<svg viewBox="0 0 256 192" aria-hidden="true">
+<defs><pattern id="grain" width="18" height="15" patternUnits="userSpaceOnUse"><path d="M2 4l4 3M12 11l4-2" stroke="#d49d54" stroke-width="2.3" stroke-linecap="round"/></pattern></defs>
+<g stroke="#15372f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="131" cy="164" rx="99" ry="14" fill="#acce66" stroke="none"/>
+<path d="M172 92L217 19Q228 6 234 18L194 98" fill="#fff8e5"/>
+<ellipse cx="124" cy="95" rx="99" ry="39" fill="#fffbf2"/>
+<path d="M107 92Q87 10 60 31Q32 45 107 92M103 88Q19 31 20 64Q20 89 103 88" fill="#47855a"/>
+<path d="M110 93Q135 43 113 29Q99 19 95 49Z" fill="#83b453"/>
+<circle cx="159" cy="79" r="29" fill="#e87045"/><path d="M149 54Q174 39 178 55L166 54L162 65L156 55L143 60Z" fill="#347751"/>
+<path d="M43 97Q80 41 129 74Q151 50 174 89Q190 83 205 99Z" fill="#fff2c1"/>
+<path d="M45 98Q80 44 129 76Q151 52 174 90Q190 84 205 99Z" fill="url(#grain)" stroke="none"/>
+<path d="M25 95Q28 146 90 162L91 169H157L159 162Q216 147 223 95Z" fill="#fff8e5"/>
+<path d="M29 110H219L214 122H34Z" fill="#ff9a5a"/><path d="M92 162H156M45 94H206" fill="none"/>
+</g></svg>
+</div><div class="pad">
+<div class="line"><h2>Past lunches</h2><span class="small" id="marker"></span></div><div id="chart"></div><div class="small" id="exposure"></div>
+<div class="readout" id="impact"></div><div class="block"><button class="primary" data-page="cover">Check how many can be served</button></div>
+<p class="small">The line marks the proposed quantity. Striped bars show days that would have run short at that quantity.</p>
+</div></section>
+<aside class="box pad controls"><h2>Kitchen settings</h2>
+<label>Lunch day<select id="weekday"></select></label>
+<label>Priority<select id="policy"><option value="1">Equal cost per missed or extra meal</option><option value="3" selected>Missed meal costs 3× an extra</option><option value="9">Missed meal costs 9× an extra</option></select></label>
+<label><span class="line"><strong>Attendance change</strong><b id="delta">0%</b></span><input id="shift" type="range" min="-40" max="40" step="5" value="0"></label>
+<div class="twocol"><label>Batch size<input id="batch" type="number" min="1" max="200" value="5"></label><label>UGX per meal<input id="cost" type="number" min="1" max="1000000" value="2200"></label></div>
+<label>Your usual count<input id="usual" type="number" min="0" max="20000" value="200"></label>
+<label>Extra batches available on demand<select id="reserve"><option value="0">None · one service</option><option value="1">1 batch</option><option value="2">2 batches</option><option value="3">3 batches</option><option value="4">4 batches</option></select></label>
+<small>Only select this if the kitchen can make extra batches before service ends. Adds preparation as requests arrive.</small>
+<div id="error" role="alert" class="notice"></div>
+<button class="primary" data-page="test">Test on past weeks</button>
+<button id="restore">Reset settings</button></aside></div>
+<details><summary>How is this chosen?</summary><p>Use up to eight recent observations from the selected weekday. Adjust each by the attendance change and round to a whole meal. For each feasible batch count, charge one point per leftover and your selected weight per missed meal. Choose the fewest total points, breaking ties in favour of more meals. For this piecewise linear cost, only batches bordering an observation need checking.</p><p>Fewer than three matching records? All recent days are pooled and labelled. No records means no recommendation. These scenarios are examples, not guaranteed demand. Review with staff before changing the kitchen order.</p></details>
+</div>
+<div class="panel" id="cover" hidden tabindex="-1">
+<div class="bar"><div><h1>Can everyone get a meal?</h1><p>Check a busy day before cutting the usual order.</p></div><button data-page="plan">Kitchen settings</button></div>
+<div class="main"><section class="box pad"><h2>Protected first round</h2><div id="safe" aria-live="polite"></div>
+<div class="sheet" tabindex="0" role="region" aria-label="Stress comparison"><table id="race"></table></div>
+<p class="small">The same extra batches are available to all three plans. When no limit is known, the protected plan starts with at least the usual count. It may still fall short if the usual plan is too small.</p>
+<h3 class="block">Replay past days</h3><p id="historyNote"></p><p class="small">Replay always uses the unknown-limit policy. It never applies today's count to earlier dates. A higher first round can increase leftovers.</p>
+</section>
+<section class="box pad controls"><h2>Test a lunch rush</h2><label>Verified maximum requests today<input type="number" min="0" max="10000" id="cap" placeholder="Unknown"></label>
+<small>Only enter a hard upper limit, including late arrivals. Leave blank for an estimate or an incomplete roll call. This value stays on this screen for this session.</small>
+<label>Requests to simulate<input type="number" min="0" max="10000" id="rush" value="180"></label>
+<label>Extra capacity to test<select id="available"><option value="0">No time for more batches</option><option value="1">One batch</option><option value="2">Two batches</option><option value="3">Three batches</option><option value="4">Four batches</option></select></label>
+<small>This stress test can override the kitchen's usual top-up setting. Only count batches that staff can actually prepare in time.</small>
+<button id="forget">Clear verified limit</button><button class="primary" id="safePrint">Print service check</button>
+</section></div>
+</div>
+<div class="panel" id="test" hidden tabindex="-1">
+<div class="bar"><div><h1>Would it have helped?</h1><p>Replay each school day using only earlier records.</p></div><button data-page="plan">Change settings</button></div>
+<section class="box pad"><h2>Against your usual count</h2><p id="testInfo"></p><div class="sheet" tabindex="0" role="region" aria-label="Backtest totals"><table id="totals"></table></div><div class="readout" id="verdict"></div>
+<p id="caveat" class="small"></p><p id="worst" class="notice"></p></section>
+<section class="box pad block"><h2>Daily evidence</h2><p class="small">Only days with at least three earlier records for the same weekday are scored. No attendance adjustment is applied to history.</p><div class="sheet" tabindex="0" role="region" aria-label="Backtest detail"><table id="evidence"></table></div></section>
+</div>
+<div class="panel" id="log" hidden tabindex="-1"><div class="bar"><div><h1>Meal log</h1><p>Count everyone who asked for lunch, including anyone turned away.</p></div></div>
+<section class="box pad"><form id="form"><div class="row"><label>Service date<input id="date" type="date" min="2000-01-01" max="2099-12-31" required></label><label>Meals requested<input id="demand" type="number" min="0" max="10000" required></label><button class="primary">Save day</button></div></form>
+<p class="small">One record per date. Saving the same date replaces its count. Records stay in this browser. Use only anonymous daily totals.</p>
+<div class="row"><button id="new">Start empty log</button><button id="load">Load CSV</button><input id="file" type="file" accept=".csv,text/csv" hidden><button id="download">Export CSV</button><button id="sample">Restore sample</button></div>
+<p class="small">CSV needs two columns called date,demand with dates like 2026-12-01. Import replaces the log. Export a copy first.</p><p id="message" role="status"></p></section>
+<div class="box sheet block" tabindex="0" role="region" aria-label="Meal records"><table id="records"></table></div></div>
+</main><footer class="wrap small">WasteLens · School kitchen planner · Offline calculations · No student names</footer>
+<script src="engine.js"></script><script src="planner.js"></script><script src="service.js"></script></body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WasteLens · Lunch today</title><meta name="description" content="How much a school kitchen should cook first, how much to hold back, and the last minute to call for more.">
+<link rel="stylesheet" href="today.css"></head><body>
+<header><nav class="wrap" aria-label="Pages"><b>WasteLens</b><a href="index.html" aria-current="page">Lunch today</a><a href="evidence.html">School evidence</a><a href="planner.html">Cost planner</a></nav></header>
+<main class="wrap">
+<div class="top"><div><h1>How much should we cook first?</h1><p>Cook most of lunch, hold a few batches back, and know the last minute you can still call for them. Less food left over, and a clear answer while there is still time to cook.</p></div>
+<div class="whose" role="group" aria-label="Kitchen"><button id="demo">Example school</button><button id="mine">My kitchen</button></div></div>
+<p id="status" role="status" class="small" style="margin-bottom:10px"></p>
+<section class="step" id="before" aria-labelledby="planTitle">
+<div class="card pad"><div aria-live="polite"><h2 id="planTitle"><small id="dayName"></small>Cook now</h2><span class="big" id="start"></span><p class="then" id="then"></p><div class="answer warn" id="advice" role="status" hidden><p id="adviceText"></p><button id="lower"></button></div></div>
+<div><div id="tray" aria-hidden="true"></div><p class="key" id="keyRow"><span>Cook now</span><span class="h" id="keyHeld">Hold back</span></p></div></div>
+<div class="pad"><h2 id="callTitle">Last minute to call for more</h2><ol id="calls"></ol><p id="why" class="lead"></p>
+<div class="fields" id="setup">
+<label for="dayPick">Lunch<select id="dayPick"></select></label>
+<label for="dayMine" hidden>Lunch<input id="dayMine" type="date"></label>
+<label for="close">Serving ends<input id="close" type="time"></label>
+<label for="pace">Minutes to cook one batch<input id="pace" type="number" inputmode="numeric" min="1" max="60"></label>
+<label for="notice">Minutes of warning before you run out<input id="notice" type="number" inputmode="numeric" min="0" max="120"></label>
+<label for="cap">Portions you usually prepare<input id="cap" type="number" inputmode="numeric" min="1" max="10000"></label>
+<label for="batch">Portions in a batch<input id="batch" type="number" inputmode="numeric" min="1" max="100"></label></div>
+<p id="setupError" class="error" role="alert"></p>
+<div class="row"><button id="copy">Copy message for the cook</button><button id="printCard">Print kitchen card</button></div><p id="copied" class="small" role="status"></p></div></section>
+<section class="step" id="during"><div class="pad"><h2>Running low? Decide now.</h2>
+<div class="fields"><label for="now">Time now<input id="now" type="time"></label><label for="left">Portions left<input id="left" type="number" inputmode="numeric" min="0" max="10000"></label><label for="waiting">People still to serve<input id="waiting" type="number" inputmode="numeric" min="0" max="10000"></label></div>
+<div class="answer" id="answer" role="status"></div>
+<div class="row"><button id="begin" class="go" hidden></button></div>
+<div class="row" id="begun" hidden><span id="begunText"></span><button id="unstart">Clear</button></div></div></section>
+<section class="step" id="after"><div class="pad"><h2 id="afterTitle"></h2>
+<div id="reveal"><button id="show" class="go">Show what happened that day</button><div class="answer" id="outcome" role="status" hidden></div></div>
+<div id="record" hidden><p class="lead">Count everyone who asked for lunch, including anyone you turned away. After five lunches WasteLens starts planning from your own numbers.</p>
+<form id="logForm"><div class="fields"><label for="served">People served<input id="served" type="number" inputmode="numeric" min="0" max="10000" required></label><label for="missed">Turned away<input id="missed" type="number" inputmode="numeric" min="0" max="10000" required></label><button class="go">Save this lunch</button></div></form>
+<p id="logError" class="error" role="alert"></p><div id="logTable"></div>
+<div class="row"><button id="save">Export my lunches</button><button id="open">Open saved lunches</button><button id="undo">Remove last lunch</button><input id="file" type="file" accept=".csv" hidden></div></div></div></section>
+<section class="step"><div class="pad"><h2>Does holding a batch work?</h2><p class="lead">We replayed 20 real lunches at a Finnish school. Holding up to 15 portions left 165 fewer surplus portions than cooking 430 at the start, with the same number of people covered when refills arrive on time. The meals are simulated from recorded diner counts. We set the 430 from earlier counts, so it is a comparison point and not what the school really cooked. No kitchen has tested this yet.</p>
+<div class="row"><a href="evidence.html">See where it works and where a simpler rule wins</a></div></div></section>
+</main><footer class="wrap small">Example data: <a href="https://doi.org/10.5281/zenodo.20825233">Kuusisto, Latva &amp; Wilén (2026)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Your own numbers stay in this browser.</footer>
+<script src="engine.js"></script><script src="finland.js"></script><script src="benchmark.js"></script><script src="today-core.js"></script><script src="today.js"></script></body></html>
