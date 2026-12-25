@@ -1,80 +1,40 @@
 'use strict'
-// Paired records refer only to one kitchen, one menu and one stream.
-// Work with pooled mass and pooled diners, never an unweighted mean across days.
-function compareTrials(pairs){
- function stats(side){
-  const sum=k=>pairs.reduce((s,p)=>s+p[side][k],0)
-  return {grams:1000*sum('kg')/sum('served'),miss:sum('miss'),served:sum('served')}
+// Replays every real lunch with the shipped rule. Runs in Node and in the browser.
+const TL=typeof module!=='undefined'?require('./live.js'):Live,TN=typeof module!=='undefined'?require('./line.js'):Line
+const Trial=(()=>{
+ const START=Date.UTC(2011,0,1),iso=n=>new Date(START+n*864e5).toISOString().slice(0,10),weekday=n=>new Date(START+n*864e5).getUTCDay()
+ const middle=a=>[...a].sort((x,y)=>x-y)[a.length>>1]
+ const KITCHEN={tray:10,cook:15,oven:3,minutes:75}
+ // half: 'seen' canteens helped choose the settings, 'new' ones never did.
+ function lunches(data){
+  const out=[],city={}
+  for(const name in data.canteens){
+   const a=data.canteens[name],half=TN.hash(name)%2?'new':'seen',days={},all=[];let d=0
+   for(let i=0;i<a.length;i+=3){
+    d+=a[i];const w=weekday(d),same=days[w]??=[],meals=a[i+1],n=a[i+2]
+    if(all.length>=TL.RULE.least){const counts=(same.length>=3?same:all).slice(-TL.RULE.recent);out.push({name,half,d,date:iso(d),meals,n,counts,usual:middle(counts)})}
+    if(same.length>=3){const c=city[d]??=[0,0];c[0]+=n;c[1]+=middle(same.slice(-8))}
+    same.push(n);all.push(n)
+   }
+  }
+  // Strikes and closures across the whole city are announced ahead, so kitchens already plan for them.
+  for(const x of out){const c=city[x.d];x.strike=!!c&&c[0]<.7*c[1];x.year=+x.date.slice(0,4)-(+x.date.slice(5,7)<8?1:0)}
+  return out
  }
- const usual=stats(0),test=stats(1)
- const blocked=pairs.some(([a,b])=>b.miss>0||a.miss>0)
- const improved=pairs.filter(([a,b])=>a.kg*b.served>b.kg*a.served).length
- return {usual,test,blocked,improved}
-}
-function readPairs(text,menu,stream){
- const lines=text.trim().replace(/^\uFEFF/,'').split(/\r?\n/)
- if(lines.shift()!=='menu,stream,pair,service,date,served,missed,kg'||!lines.length||lines.length%2||lines.length>2000)throw Error('Choose a complete pairs export with up to 1,000 pairs.')
- const used=new Set()
- const results=[]
- for(const [i,line] of lines.entries()){
-  const fields=line.split(',')
-  const [m,s,id,side,date,served,miss,kg]=fields
-  if(m!==menu||s!==stream)throw Error('Choose the matching menu and waste stream first. Never mix kitchens.')
-  if(fields.length!==8||id!==String(1+Math.floor(i/2))||side!==(i%2?'Trial':'Usual')||used.has(date)||!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||
-   !/^[1-9]\d{0,4}$/.test(served)||!/^\d{1,5}$/.test(miss)||!/^\d{1,5}(\.\d{1,3})?$/.test(kg)||Math.max(+served,+miss,+kg)>10000)throw Error('Check pair order, unique dates and amounts on line '+(i+2)+'.')
-  used.add(date)
-  if(i%2===0)results.push([])
-  results.at(-1).push({date,served:+served,miss:+miss,kg:+kg})
+ function sizes(x,o={}){
+  const base=TN.school(x.name,x.usual),r=TN.rng(TN.hash(x.name)+1)
+  return {shares:o.unknown?null:base.map(b=>b*(1+.05*TN.gauss(r))),sizes:TN.classes(base,x.n,x.usual,TN.hash(x.name+x.date),TN.hash(x.date+x.name)%2===1,o.noise)}
  }
- return results
-}
-function trialPanel(){
- const form=$('pairForm'),items=[],days=new Set()
- const fields=[['date','Service date','date'],['served','Diners served','number'],['miss','Requests missed','number'],['kg','Waste (kg)','number']]
- const titles=['Usual service','Changed service']
- $('measureFields').innerHTML=titles.map((t,i)=>'<fieldset><legend>'+t+'</legend>'+fields.map(([k,label,type])=>'<label for="pair'+i+k+'">'+label+'</label><input required id="pair'+i+k+'" name="'+i+k+'" type="'+type+'" '+(type==='date'?'min="2000-01-01" max="2099-12-31"':'min="'+(k==='served'?1:0)+'" max="10000" step="'+(k==='kg'?'0.001':'1')+'"')+'>').join('')+'</fieldset>').join('')
- const context=()=>'Menu '+$('pick').value+' · '+$('stream').selectedOptions[0].textContent
- const rows=()=>items.flatMap((p,i)=>p.map((a,j)=>[i+1,j?'Trial':'Usual',a.date,a.served,a.miss,a.kg]))
- const render=()=>{
-  $('resumePair').disabled=!!items.length
-  $('trialRows').innerHTML=tab(['Pair','Service','Date','Served','Missed','kg'],rows())
-  $('trialOutput').hidden=!items.length
-  $('pick').disabled=!!items.length||!$('pick').options.length
-  for(const id of ['stream','fileBtn','resetData'])$(id).disabled=!!items.length
-  if(!items.length)return
-  const {usual,test,blocked,improved}=compareTrials(items)
-  $('pairSummary').className='note'+(blocked?' bad':'')
-  const decision=blocked?'Stop and investigate missed requests before any change.':items.length<3?'Measure at least three comparable pairs before reviewing a pattern.':'Review portions, menu changes and refill delays with staff. This comparison cannot establish the cause.'
-  const f=x=>x.grams.toFixed(1)+' g per diner across '+x.served+' visits'
-  $('pairSummary').innerHTML='<b>'+context()+'</b><p>Usual · '+f(usual)+'<br>Changed · '+f(test)+'</p><p>Lower waste per diner in '+improved+' of '+items.length+' pairs. Missed requests · '+usual.miss+' usual, '+test.miss+' changed.</p><b>'+decision+'</b>'
+ function one(x,rule,kitchen=KITCHEN,o={},line=sizes(x,o)){
+  const k={meals:x.meals,tray:kitchen.tray,cook:kitchen.cook,oven:kitchen.oven,open:720,close:720+kitchen.minutes}
+  return TN.lunch(k,x.counts,line.sizes,{rule,shares:line.shares,slow:o.slow||0,told:o.told||'before',rush:o.rush||0,seed:TN.hash(x.date+x.name)}).run()
  }
- form.onsubmit=e=>{
-  e.preventDefault()
-  if(items.length>=1000){$('pairError').textContent='Export these 1,000 pairs and start a new record.';return}
-  if(!$('pick').value)return
-  const data=new FormData(form)
-  const pair=[0,1].map(i=>Object.fromEntries(fields.map(([k])=>[k,k==='date'?data.get(i+k):Number(data.get(i+k))])))
-  if(pair[0].date===pair[1].date||pair.some(r=>days.has(r.date))){$('pairError').textContent='Use two different service dates that have not already been recorded.';return}
-  items.push(pair);pair.forEach(r=>days.add(r.date));form.reset();$('pairError').textContent='';render()
-  $('pairSummary').scrollIntoView({block:'center'})
+ const blank=()=>({lunches:0,meals:0,eaten:0,all:{left:0,short:0},low:{left:0,short:0},live:{left:0,short:0,cold:0,calls:0,held:0,waits:0,waitMin:0},best:{left:0,short:0}})
+ function add(t,x,kitchen,o,rules=['low','live','best']){
+  const line=sizes(x,o);t.lunches++;t.meals+=x.meals;t.eaten+=x.n;t.all.left+=Math.max(0,x.meals-x.n);t.all.short+=Math.max(0,x.n-x.meals)
+  for(const rule of rules){const r=one(x,rule,kitchen,o,line),q=t[rule];q.left+=r.left;q.short+=r.short;if(rule==='live'){q.cold+=r.cold;q.calls+=r.calls;q.held+=r.cold+r.calls;q.waits+=r.waits;q.waitMin+=r.waitMin}}
+  return t
  }
- $('resumePair').onclick=()=>$('pairFile').click()
- $('pairFile').onchange=async()=>{
-  const file=$('pairFile').files[0];if(!file)return
-  try{
-   if(file.size>200000)throw Error('Use a paired export smaller than 200 KB.')
-   const pairs=readPairs(await file.text(),$('pick').value,$('stream').value)
-   if(items.length)throw Error('Export current entries and clear them before resuming.')
-   items.push(...pairs)
-   pairs.flat().forEach(r=>days.add(r.date))
-   $('pairError').textContent='Resumed '+items.length+' pairs. Add new dates below.'
-   render()
-  }catch(e){$('pairError').textContent=e.message}
-  $('pairFile').value=''
- }
- $('undoPair').onclick=()=>{items.pop().forEach(a=>days.delete(a.date));$('pairError').textContent='';render()}
- $('clearPairs').onclick=()=>{if(confirm('Clear these paired measurements? Export them first if needed.')){items.length=0;days.clear();$('pairError').textContent='';form.reset();render()}}
- $('savePairs').onclick=()=>download('menu-comparison.csv',[['menu','stream','pair','service','date','served','missed','kg'],...rows().map(r=>[$('pick').value,$('stream').value,...r])])
-}
-if(typeof module!=='undefined'){module.exports=compareTrials;module.exports.readPairs=readPairs}
-else trialPanel()
+ return {KITCHEN,lunches,sizes,one,blank,add,iso}
+})()
+if(typeof module!=='undefined')module.exports=Trial

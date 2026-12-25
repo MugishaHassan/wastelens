@@ -1,38 +1,84 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WasteLens · Lunch today</title><meta name="description" content="How much a school kitchen should cook first, how much to hold back, and the last minute to call for more.">
-<link rel="stylesheet" href="today.css"></head><body>
-<header><nav class="wrap" aria-label="Pages"><b>WasteLens</b><a href="index.html" aria-current="page">Lunch today</a><a href="evidence.html">School evidence</a><a href="planner.html">Cost planner</a></nav></header>
-<main class="wrap">
-<div class="top"><div><h1>How much should we cook first?</h1><p>Cook most of lunch, hold a few batches back, and know the last minute you can still call for them. Less food left over, and a clear answer while there is still time to cook.</p></div>
-<div class="whose" role="group" aria-label="Kitchen"><button id="demo">Example school</button><button id="mine">My kitchen</button></div></div>
-<p id="status" role="status" class="small" style="margin-bottom:10px"></p>
-<section class="step" id="before" aria-labelledby="planTitle">
-<div class="card pad"><div aria-live="polite"><h2 id="planTitle"><small id="dayName"></small>Cook now</h2><span class="big" id="start"></span><p class="then" id="then"></p><div class="answer warn" id="advice" role="status" hidden><p id="adviceText"></p><button id="lower"></button></div></div>
-<div><div id="tray" aria-hidden="true"></div><p class="key" id="keyRow"><span>Cook now</span><span class="h" id="keyHeld">Hold back</span></p></div></div>
-<div class="pad"><h2 id="callTitle">Last minute to call for more</h2><ol id="calls"></ol><p id="why" class="lead"></p>
-<div class="fields" id="setup">
-<label for="dayPick">Lunch<select id="dayPick"></select></label>
-<label for="dayMine" hidden>Lunch<input id="dayMine" type="date"></label>
-<label for="close">Serving ends<input id="close" type="time"></label>
-<label for="pace">Minutes to cook one batch<input id="pace" type="number" inputmode="numeric" min="1" max="60"></label>
-<label for="notice">Minutes of warning before you run out<input id="notice" type="number" inputmode="numeric" min="0" max="120"></label>
-<label for="cap">Portions you usually prepare<input id="cap" type="number" inputmode="numeric" min="1" max="10000"></label>
-<label for="batch">Portions in a batch<input id="batch" type="number" inputmode="numeric" min="1" max="100"></label></div>
-<p id="setupError" class="error" role="alert"></p>
-<div class="row"><button id="copy">Copy message for the cook</button><button id="printCard">Print kitchen card</button></div><p id="copied" class="small" role="status"></p></div></section>
-<section class="step" id="during"><div class="pad"><h2>Running low? Decide now.</h2>
-<div class="fields"><label for="now">Time now<input id="now" type="time"></label><label for="left">Portions left<input id="left" type="number" inputmode="numeric" min="0" max="10000"></label><label for="waiting">People still to serve<input id="waiting" type="number" inputmode="numeric" min="0" max="10000"></label></div>
-<div class="answer" id="answer" role="status"></div>
-<div class="row"><button id="begin" class="go" hidden></button></div>
-<div class="row" id="begun" hidden><span id="begunText"></span><button id="unstart">Clear</button></div></div></section>
-<section class="step" id="after"><div class="pad"><h2 id="afterTitle"></h2>
-<div id="reveal"><button id="show" class="go">Show what happened that day</button><div class="answer" id="outcome" role="status" hidden></div></div>
-<div id="record" hidden><p class="lead">Count everyone who asked for lunch, including anyone you turned away. After five lunches WasteLens starts planning from your own numbers.</p>
-<form id="logForm"><div class="fields"><label for="served">People served<input id="served" type="number" inputmode="numeric" min="0" max="10000" required></label><label for="missed">Turned away<input id="missed" type="number" inputmode="numeric" min="0" max="10000" required></label><button class="go">Save this lunch</button></div></form>
-<p id="logError" class="error" role="alert"></p><div id="logTable"></div>
-<div class="row"><button id="save">Export my lunches</button><button id="open">Open saved lunches</button><button id="undo">Remove last lunch</button><input id="file" type="file" accept=".csv" hidden></div></div></div></section>
-<section class="step"><div class="pad"><h2>Does holding a batch work?</h2><p class="lead">We replayed 20 real lunches at a Finnish school. Holding up to 15 portions left 165 fewer surplus portions than cooking 430 at the start, with the same number of people covered when refills arrive on time. The meals are simulated from recorded diner counts. We set the 430 from earlier counts, so it is a comparison point and not what the school really cooked. No kitchen has tested this yet.</p>
-<div class="row"><a href="evidence.html">See where it works and where a simpler rule wins</a></div></div></section>
-</main><footer class="wrap small">Example data: <a href="https://doi.org/10.5281/zenodo.20825233">Kuusisto, Latva &amp; Wilén (2026)</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Your own numbers stay in this browser.</footer>
-<script src="engine.js"></script><script src="finland.js"></script><script src="benchmark.js"></script><script src="today-core.js"></script><script src="today.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WasteLens: keep the last trays cold until the lunch line needs them</title>
+<meta name="description" content="WasteLens tells a canteen cook when to heat each tray. It holds some back, watches the lunch line and calls the rest at the last safe minute. Tested on 53,266 real school lunches.">
+<meta name="theme-color" content="#1d5e9e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#say">Skip to the lunch</a>
+<header class="bar">
+ <a class="brand" href="index.html">WasteLens</a>
+ <nav aria-label="Main"><a href="index.html" id="tab-watch">Watch a lunch</a><a href="#play" id="tab-play">Run it yourself</a><a href="kitchen.html">My kitchen</a><a href="proof.html">Proof</a></nav>
+</header>
+<main>
+ <section class="lunch" aria-label="The lunch">
+  <div class="call cold" id="call">
+   <p class="time"><b id="now">11:59</b><span id="closes">Doors open at 12:00</span></p>
+   <div class="saying"><h2 id="say" tabindex="-1" aria-live="polite">Loading the lunch</h2><p id="why"></p></div>
+   <div class="fuse" id="fuse" hidden><i></i></div>
+   <div class="acts" id="acts"></div>
+  </div>
+  <div class="scene">
+   <h1>Keep the last trays cold until the lunch line needs them.</h1>
+   <p class="lede">Kitchens heat everything before the doors open, because running out is worse than waste. WasteLens heats what a quiet day needs, watches the line, and calls each extra tray at the last safe minute.</p>
+   <h2 id="where"></h2>
+   <p id="facts"></p>
+   <ol class="line" id="line" aria-label="Classes in the lunch line"></ol>
+  </div>
+ </section>
+
+ <section class="counter" aria-labelledby="three">
+  <div class="deck">
+   <h2 id="three">The same lunch, cooked three ways</h2>
+   <div class="track"><button id="play" class="round" aria-label="Start lunch"></button><div class="rail"><div id="marks" aria-hidden="true"></div><input type="range" id="slide" min="0" max="76" value="0" aria-label="Time of day"></div><button id="speed" class="plain" aria-pressed="false">Slow down</button></div>
+  </div>
+  <div class="ways" id="ways" role="table" aria-label="Trays, food left and people without food for each way of cooking"></div>
+  <p class="legend" aria-hidden="true"><span><i class="k hot"></i>hot</span><span><i class="k oven"></i>in the oven</span><span><i class="k cold"></i>sealed and cold</span><span><i class="k empty"></i>eaten</span><span><i class="k left"></i>hot and left over</span></p>
+  <p class="real"><b>Real:</b> the school, the day, the meals ordered and the meals eaten, published by the city of Nantes in France. <b>Made up:</b> the order and minute each class arrives, because nobody records that.</p>
+ </section>
+
+ <section class="pair">
+  <div class="words">
+   <h2>Why it waits, and why it calls</h2>
+   <p>Before lunch, nobody knows how many will eat. Each class that comes through narrows the range. A tray goes in only when it is more likely to feed people than to be left over, counting one hungry person as much as ten spare meals.</p>
+   <p>The call comes at the last minute that still leaves time to heat the tray, with spare minutes for a slow oven.</p>
+   <p id="read" class="read"></p>
+  </div>
+  <figure>
+   <figcaption>Meals heated, and how many people will probably eat</figcaption>
+   <div id="chart" class="chart"></div>
+   <details><summary>Show the numbers</summary><div class="scroll" tabindex="0" role="region" aria-label="Forecast by minute"><table id="numbers"></table></div></details>
+  </figure>
+ </section>
+
+ <section class="pair month">
+  <div class="words">
+   <h2 id="weeks">Six weeks at this school</h2>
+   <p id="sum"></p>
+   <p class="legend"><span><i class="dot usual"></i>Cook everything first</span><span><i class="dot ours"></i>WasteLens</span></p>
+   <p class="small">Every school day from 8 November to 17 December 2021, except four strike days when most of the city stayed home. Choose a day to watch it.</p>
+   <details id="other"><summary>Watch another school or day</summary>
+    <div class="fields"><label>School<select id="pick-school"><option>Loading 116 schools</option></select></label><label>Day<select id="pick-day"></select></label></div>
+   </details>
+  </div>
+  <div id="days" class="days"></div>
+ </section>
+
+ <section class="claim">
+  <p class="huge">Replayed on 53,266 real lunches: 27.6% fewer meals left over.</p>
+  <p>The settings were chosen on half of the canteens in Nantes and checked on the other half. For every million people who ate, about 90 more went without a full lunch than if everything had been cooked. <a href="proof.html">See the proof, or run it again yourself</a></p>
+ </section>
+</main>
+<footer class="foot">
+ <p>Lunch counts: Ville de Nantes, <a href="https://data.nantesmetropole.fr/explore/dataset/244400404_nombre-convives-jour-cantine-nantes-2011/">number of diners per day and canteen since 2011</a>, Licence Ouverte. No real kitchen has used WasteLens yet. AI tools wrote the code. <a href="https://github.com/MugishaHassan/wastelens">Source code</a></p>
+</footer>
+<script src="live.js"></script><script src="line.js"></script><script src="trial.js"></script><script src="stage.js"></script><script src="data/replay.js"></script><script src="watch.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My kitchen: WasteLens</title>
+<meta name="description" content="Use WasteLens in your own canteen. Free, works offline, and nothing leaves your device.">
+<meta name="theme-color" content="#1d5e9e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="kitchen">
+<a class="skip" href="#say">Skip to the next instruction</a>
+<header class="bar">
+ <a class="brand" href="index.html">WasteLens</a>
+ <nav aria-label="Main"><a href="index.html">Watch a lunch</a><a href="index.html#play">Run it yourself</a><a href="kitchen.html" aria-current="page">My kitchen</a><a href="proof.html">Proof</a></nav>
+</header>
+<main>
+ <section class="lunch" aria-label="Today">
+  <div class="call cold" id="call">
+   <p class="time"><b id="now"></b><span id="closes"></span></p>
+   <div class="saying"><h1 class="say" id="say" tabindex="-1" aria-live="assertive"></h1><p id="why"></p></div>
+   <div class="fuse" id="fuse" hidden><i></i></div>
+   <div class="acts" id="acts"></div>
+  </div>
+  <div class="scene" id="scene"></div>
+ </section>
+ <section class="counter" id="counter" aria-labelledby="yours" hidden>
+  <div class="deck"><h2 id="yours">Your trays</h2><p id="ovens" class="ovens"></p></div>
+  <div class="ways"><div class="way live"><ol class="trays" id="trays" aria-hidden="true"></ol><p><b id="hot"></b><span>hot meals ready</span></p><p><b id="cold"></b><span>cold trays left</span></p></div></div>
+  <p class="legend" aria-hidden="true"><span><i class="k hot"></i>hot</span><span><i class="k oven"></i>in the oven</span><span><i class="k cold"></i>sealed and cold</span><span><i class="k empty"></i>eaten</span></p>
+ </section>
+ <section class="pair" id="more">
+  <figure id="graph" hidden><figcaption>Meals heated, and how many people will probably eat</figcaption><div id="chart" class="chart"></div></figure>
+  <div class="words" id="records"></div>
+ </section>
+</main>
+<footer class="foot"><p>Your numbers stay in this browser. Nobody else can see them. Keep this screen open during lunch: a sleeping phone cannot call you. Follow your own food safety rules for chilled and heated food.</p></footer>
+<script src="live.js"></script><script src="stage.js"></script><script src="kitchen-core.js"></script><script src="kitchen.js"></script>
+</body>
+</html>

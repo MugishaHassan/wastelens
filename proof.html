@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof: WasteLens on 53,266 real school lunches</title>
+<meta name="description" content="How WasteLens was tested on real lunch counts from Nantes, what goes wrong, and a button that runs the whole test again on your own computer.">
+<meta name="theme-color" content="#1d5e9e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="proof">
+<a class="skip" href="#again">Skip to the test</a>
+<header class="bar">
+ <a class="brand" href="index.html">WasteLens</a>
+ <nav aria-label="Main"><a href="index.html">Watch a lunch</a><a href="index.html#play">Run it yourself</a><a href="kitchen.html">My kitchen</a><a href="proof.html" aria-current="page">Proof</a></nav>
+</header>
+<main>
+ <section class="pair white">
+  <div class="words">
+   <h1>53,266 real lunches, replayed with WasteLens</h1>
+   <p>The city of Nantes in France publishes how many meals each school canteen ordered and how many people ate, every day since 2011. The meals arrive chilled and each school heats its own.</p>
+   <p>Each lunch was replayed minute by minute, with the same code that runs in My kitchen. Heating everything first left 5.5 of every 100 meals over. WasteLens left 4.0.</p>
+   <p>The price: 89 more people in every million found no meal left. On some days more people came than meals were ordered. No way of cooking can fix that, so only the extra people are counted.</p>
+  </div>
+  <figure>
+   <figcaption id="cap">Hot meals left over from every 100 ordered, by school year</figcaption>
+   <p class="legend"><span><i class="dot usual"></i>Cook everything first</span><span><i class="dot ours"></i>WasteLens</span></p>
+   <div id="years" class="days" role="table" aria-labelledby="cap"></div>
+  </figure>
+ </section>
+
+ <section class="again" id="again">
+  <form class="words" id="kit" novalidate>
+   <h2>Don't take our word for it</h2>
+   <p>Run all 53,266 lunches again, here, on your own computer. Change the numbers to test a kitchen like yours. It loads 1.2 MB of city data and takes about ten seconds on a laptop.</p>
+   <div class="fields four">
+    <label>Meals in a tray<input type="number" name="tray" min="1" max="100" value="10" inputmode="numeric"></label>
+    <label>Minutes to heat<input type="number" name="cook" min="1" max="120" value="15" inputmode="numeric"></label>
+    <label>Trays at once<input type="number" name="oven" min="1" max="60" value="3" inputmode="numeric"></label>
+    <label>Lunch in minutes<input type="number" name="minutes" min="20" max="240" value="75" inputmode="numeric"></label>
+   </div>
+   <label class="tick"><input type="checkbox" name="rush"> Classes come in rushes and lulls</label>
+   <button id="run" class="solid">Run the test</button>
+  </form>
+  <div class="tally" aria-live="polite">
+   <p class="huge" id="count">0 lunches</p>
+   <progress id="bar" max="53266" value="0" aria-label="Lunches replayed"></progress>
+   <p id="found">Results appear here.</p>
+  </div>
+ </section>
+
+ <section class="pair white">
+  <div class="words">
+   <h2>What changes the result</h2>
+   <p>The main test heats trays of 10 in 15 minutes, three at a time, and serves for 75 minutes. Those are guesses, so the test was repeated with other kitchens and with things going wrong.</p>
+   <p><b>Why not just heat more when food looks low?</b> That is what a careful cook does today. It leaves less over, but a small oven or a sudden rush empties the counter first. WasteLens counts classes, not minutes, so a rush does not fool it.</p>
+   <p><b>You may not need this</b> if ten trays fit in your oven at once and your line is steady. Then the careful cook does slightly better.</p>
+   <p><b>Know your oven.</b> Trays that take six minutes longer than you said leave many people short, because the delay is noticed only when the first tray comes out late. Time a tray before lunch.</p>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Results for other kitchens"><table id="cases"></table></div>
+ </section>
+
+ <section class="pair">
+  <div class="words">
+   <h2>How it decides</h2>
+   <ol class="steps">
+    <li><b>Before lunch</b> it looks at the last 8 lunches on the same weekday, heats what the quietest one needed, and keeps the other trays cold. It never holds back more than 40% of the food, or more than the oven can still heat during lunch.</li>
+    <li><b>During lunch</b> it updates the likely total each time a class has eaten. This is Bayes' rule, the standard way to correct a guess as facts come in.</li>
+    <li><b>A tray is worth heating</b> if it will probably feed people more than it wastes. One person without food counts as much as ten meals left over.</li>
+    <li><b>The call comes</b> at the last minute that still works, planning for trays 20% slower than you said, plus four spare minutes.</li>
+   </ol>
+   <p>With fewer than 5 past lunches it holds nothing back.</p>
+  </div>
+  <div class="words">
+   <h2>What this does not prove</h2>
+   <ul>
+    <li>No real kitchen has used WasteLens yet. This is a replay.</li>
+    <li>The city records totals only. The order, the minutes and the class sizes in the replay are made up.</li>
+    <li>Nobody records how many trays the kitchens really kept cold, so the comparison is with heating everything, not with what they did.</li>
+    <li>A cold tray is only saved if your food safety rules let you keep it or give it away.</li>
+    <li>The settings were chosen on one Finnish school and half of the Nantes canteens. An early version had been run on all of them. After the first run on the other half showed that late trays left people short, spare minutes were added, using the first half, and this half was run again.</li>
+    <li>1,699 lunches on strike days are left out, because kitchens know about those in advance. Also left out: closed days, 22 typing errors above 1,200 meals, and 2,407 rows from days that a canteen reported twice.</li>
+   </ul>
+  </div>
+ </section>
+
+ <section class="pair white">
+  <div class="words">
+   <h2>Why it matters</h2>
+   <p>Kitchens that serve food to the public threw away 290 million tonnes of it in 2022, according to the <a href="https://www.unep.org/en/news-and-stories/press-release/world-squanders-over-1-billion-meals-day-un-report">United Nations</a>.</p>
+   <p>Cooking in small batches is already the official advice. New York State's <a href="https://www.cn.nysed.gov/sites/cn/files/updated-pdf-with-notes.pdf">training for school kitchens</a> also says why staff resist it: they are afraid of not having enough. WasteLens answers that fear with a minute on the clock.</p>
+   <p>The last cold trays matter. Under <a href="https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000041864953/2026-11-19">French law</a>, a chilled meal must be eaten on the day it is first reheated. One that was never heated can still be used within its date.</p>
+  </div>
+  <div class="words">
+   <h2>Sources</h2>
+   <ul>
+    <li><a href="https://data.nantesmetropole.fr/explore/dataset/244400404_nombre-convives-jour-cantine-nantes-2011/">Number of diners per day and canteen since 2011</a>, Ville de Nantes, Licence Ouverte (Etalab). 116 canteens, 2011 to 2022.</li>
+    <li><a href="https://actu.fr/pays-de-la-loire/nantes_44109/nantes-la-cuisine-centrale-des-cantines-scolaires-va-etre-remplacee_62787618.html">Nantes delivers its school meals chilled</a> and each school reheats them, actu.fr.</li>
+    <li>The test code is in <a href="https://github.com/MugishaHassan/wastelens">the repository</a>: <code>node tests/nantes-run.cjs check</code>.</li>
+   </ul>
+  </div>
+ </section>
+</main>
+<footer class="foot"><p>AI tools wrote the code, the test and this page. The lunch counts are real and belong to the city of Nantes.</p></footer>
+<script src="live.js"></script><script src="line.js"></script><script src="trial.js"></script><script src="stage.js"></script><script src="data/results.js"></script><script src="proof.js"></script>
+</body>
+</html>
