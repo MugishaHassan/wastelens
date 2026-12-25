@@ -8,8 +8,8 @@ A canteen has to order spare meals, because running out is worse than waste. But
 
 | Page | What it does |
 |---|---|
-| `index.html` | Plays one real school lunch three ways at once: heat everything, heat more when it looks low, and WasteLens. Below it is that school's whole year. "Run it yourself" lets you make the calls. |
-| `kitchen.html` | The tool for a real kitchen. The cook taps a class when it has eaten. The panel says wait, or how many trays to heat now. Before lunch it gives one time to write on paper, in case the phone stops. After lunch it learns from the leftovers, and asks what happens to the trays that stayed cold. It has a practice lunch, needs no account, and works without a connection after the first visit. |
+| `index.html` | Plays one real school lunch three ways at once: heat everything, heat more when it looks low, and WasteLens. Below it are that school's whole year and the paper card. "Run it yourself" lets you make the calls. |
+| `kitchen.html` | The tool for a real kitchen. The cook taps a class when it has eaten. The panel says wait, or how many trays to heat now. Before lunch it gives one time to write on paper, in case the phone stops. After lunch it learns from the leftovers, and asks what happens to the trays that stayed cold. It has a practice lunch, prints the rule on a card for a kitchen without a phone, needs no account, and works without a connection after the first visit. |
 | `proof.html` | The result on 39,091 real lunches, what makes it better or worse, and a button that runs all of them again in your browser. |
 
 ## The result
@@ -20,22 +20,24 @@ The city of Nantes in France publishes how many meals each school canteen ordere
 |---|---:|---:|
 | Heat everything first | 388,232 | none |
 | By eye: heat more when it looks low | 215,526 | 43,574 |
-| With a pencil: count again after each class | 298,050 | 88 |
-| **WasteLens** | **281,616** | **104** |
+| A sum with a pencil after each class | 298,050 | 88 |
+| WasteLens on paper | 291,126 | 54 |
+| **WasteLens on a phone** | **281,616** | **104** |
 
 So WasteLens left 27.5% fewer hot meals over (22.5% without the two Covid years), and 15 more people in every million found no meal. On 88% of the days every tray went in the oven in the end and nothing changed. The saving comes from the quiet days.
 
-**The pencil rule**, for a kitchen without a phone: after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more.
+**The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more.
 
-**What is real:** the schools, the days, the meals ordered and the meals eaten. **What is made up:** the order and minute each class arrives, the class sizes, and the kitchen (trays of 10, 15 minutes to heat, six at a time, a cook who needs 2 minutes to answer). Nobody records those. **What is assumed:** that these kitchens heated everything first, and that they knew before lunch which classes were away. No real kitchen has used WasteLens yet. `proof.html` shows other kitchens, slow ovens, an oven that stops, a phone that dies, and the cases where it does badly.
+**What is real:** the schools, the days, the meals ordered and the meals eaten. **What is made up:** the order and minute each class arrives, the class sizes, and the kitchen (trays of 10, 15 minutes to heat, six at a time, a cook who needs 2 minutes to answer). Nobody records those. **What is assumed:** that these kitchens heated everything first, that they knew before lunch which classes were away, and that every class is counted. No real kitchen has used WasteLens yet. `proof.html` shows other kitchens, slow ovens, an oven that stops, a phone that dies, and the cases where the pencil is better.
 
 ## Run it
 
 Open `index.html` in a browser. There is nothing to install or build.
 
 ```
-node tests/rule-test.cjs            # the rule against brute force, 15,000 random lunches, no call depends on the size of a class still to come
-node tests/kitchen-test.cjs         # a usual day, a quiet day, forgotten taps, a slow oven
+node tests/rule-test.cjs            # the rule against brute force, 3,000 random lunches cooked five ways, no call depends on the size of a class still to come
+node tests/kitchen-test.cjs         # a usual day, a quiet day, forgotten taps, a slow oven, the paper card
+node tests/learn-test.cjs           # made-up kitchens whose cook typed the wrong class sizes
 node tests/nantes-run.cjs check     # all 39,091 lunches, compared with the published result (about a minute)
 node tests/nantes-run.cjs same      # the same lunches through the code of the kitchen page: every tray at the same minute
 npm install playwright-core axe-core
@@ -48,11 +50,12 @@ node tests/screen-test.cjs          # the pages in Chrome: a whole lunch, offlin
 2. **During lunch** it corrects the odds after each class, using Bayes' rule. When two more trays have become 85% likely, they go in at once.
 3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in if somebody will probably need it. One person without food counts as much as ten meals left over.
 4. **The call stays** on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.
-5. **After lunch it learns.** A slow tray makes the next calls earlier. If more meals are gone than were tapped, it adds that share from then on. Until it has seen three counted lunches, it adds 3 in every 100.
+5. **After lunch it learns** how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.
+6. **The paper card** is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.
 
 | File | Job |
 |---|---|
-| `live.js` | The rule. Everything else calls it. |
+| `live.js` | The rule, and the paper card made from it. Everything else calls it. |
 | `kitchen-core.js`, `kitchen.js` | The kitchen page: what the cook tapped, and the screen |
 | `line.js`, `trial.js` | One made-up lunch line for a real total, and the count over many lunches |
 | `stage.js`, `watch.js`, `proof.js` | Shared drawing, the front page and the proof page |

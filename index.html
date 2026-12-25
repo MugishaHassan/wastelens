@@ -17,7 +17,7 @@
  <a class="brand" href="index.html">WasteLens</a>
  <nav aria-label="Main"><a href="index.html" id="tab-watch">Watch a lunch</a><a href="#play" id="tab-play">Run it yourself</a><a href="kitchen.html">My kitchen</a><a href="proof.html">Proof</a></nav>
 </header>
-<main>
+<main class="front">
  <section class="lunch" aria-label="The lunch">
   <div class="call cold" id="call">
    <p class="time"><b id="now">11:59</b><span id="closes">Doors open at 12:00</span></p>
@@ -27,7 +27,7 @@
   </div>
   <div class="scene">
    <h1>Keep the spare food. Just don't heat it yet.</h1>
-   <p class="lede">A canteen has to order spare meals, because running out is worse than waste. But once a tray is heated, it cannot go back in the fridge. WasteLens tells the cook what to heat first, watches the lunch line, and calls each spare tray at the last safe minute.</p>
+   <p class="lede">A canteen orders spare meals, because running out is worse than waste. But once a tray is heated, it cannot go back in the fridge. WasteLens tells the cook how many trays to heat first. The cook taps each class that has eaten, and WasteLens rings when another tray has to go in.</p>
    <h2 id="where"></h2>
    <p id="facts"></p>
    <ol class="line" id="line" aria-label="Classes in the lunch line"></ol>
@@ -37,19 +37,24 @@
  <section class="counter" aria-labelledby="three">
   <div class="deck">
    <h2 id="three">The same lunch, cooked three ways</h2>
-   <div class="track"><button id="play" class="round" aria-label="Start lunch"></button><div class="rail"><div id="marks" aria-hidden="true"></div><input type="range" id="slide" min="0" max="76" value="0" aria-label="Time of day"></div><button id="speed" class="plain" aria-pressed="false">Slow down</button></div>
+   <div class="track"><button id="roll" class="round" aria-label="Start lunch"></button><div class="rail"><div id="marks" aria-hidden="true"></div><input type="range" id="slide" min="0" max="76" value="0" aria-label="Time of day"></div><button id="speed" class="plain" aria-pressed="false">Slow down</button></div>
   </div>
   <div class="ways" id="ways" role="table" aria-label="Trays, food left and people without food for each way of cooking"></div>
   <p class="legend" aria-hidden="true"><span><i class="k hot"></i>hot</span><span><i class="k oven"></i>in the oven</span><span><i class="k cold"></i>sealed and cold</span><span><i class="k empty"></i>eaten</span><span><i class="k left"></i>hot and left over</span></p>
   <p class="real"><b>Real:</b> the school, the day, the meals ordered and the meals eaten, published by the city of Nantes in France. <b>Made up:</b> the classes, the minute each one arrives, and the oven, because nobody records those.<span id="others"></span></p>
  </section>
 
+ <section class="claim">
+  <p class="huge">Replayed on 39,091 real lunches: 27% fewer hot meals left over.</p>
+  <p>The price: 104 more people found no meal left, among 6,807,978 who ate. At one canteen that is one person in about 3 years. No real kitchen has used WasteLens yet. <a href="proof.html">See the proof, or run it again yourself</a></p>
+  <p>Why Nantes? The city publishes its counts. In the school year 2018 to 2019 it made about <a href="https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_nombre-convives-jour-cantine-nantes-2011/attachments/rapport_experimentation_gaspillage_alimentaire_v1_pdf">1,350 school meals too many every day</a>, out of 16,000. In a replay of all its canteens for that year, WasteLens kept more than 220 meals a day from being heated for nothing.</p>
+</section>
+
  <section class="pair">
   <div class="words">
    <h2>Why it waits, and why it calls</h2>
-   <p>Before lunch, nobody knows how many will eat. Each class that comes through narrows the range.</p>
-   <p>A tray that is almost sure to be needed goes in at once. Waiting for it would save nothing.</p>
-   <p>A tray still in doubt waits until the last minute that leaves time to heat it, with minutes to spare for a slow oven and a busy cook. By then more classes have eaten, and the answer is often no.</p>
+   <p>Before lunch, nobody knows how many will eat. Each class that has eaten narrows the range.</p>
+   <p>A tray that is almost sure to be needed goes in at once. A tray still in doubt waits until the last minute that leaves time to heat it. By then more classes have eaten, and often nobody needs it.</p>
    <p id="read" class="read"></p>
   </div>
   <figure>
@@ -64,6 +69,7 @@
    <h2 id="title-year"></h2>
    <p id="most"></p>
    <p id="sum"></p>
+   <p><span id="rivals"></span> <a href="proof.html#ways">Compare all the ways</a></p>
    <p><!--typical-->This is an ordinary canteen, not the best one. WasteLens left 18% fewer meals over here. In the middle one of 196 canteen years before Covid it was 19%.<!--/typical--></p>
    <p class="small" id="span"></p>
    <p><button data-do="normal">Watch a normal day</button></p>
@@ -81,10 +87,17 @@
   </figure>
  </section>
 
- <section class="claim">
-  <p class="huge">On 39,091 real lunches: 27% fewer hot meals left over.</p>
-  <p>Without the two school years with Covid rules it is 22.5%. For every million people who ate, 15 more found no meal left than if everything had been heated first. The settings were chosen on other schools than the ones in this test. <a href="proof.html">See the proof, or run it again yourself</a></p>
-  <p>The city of Nantes itself counted about <a href="https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_nombre-convives-jour-cantine-nantes-2011/attachments/rapport_experimentation_gaspillage_alimentaire_v1_pdf">1,350 school meals too many every day</a> in 2018 and 2019, out of 16,000, with 1.65 euros of ingredients in each.</p>
+ <section class="pair" id="paper" hidden>
+  <div class="words">
+   <h2>No phone in the kitchen? Use paper</h2>
+   <p>WasteLens can print its rule on a card for one lunch. After each class, the cook writes down how many people have eaten so far. If that is more than the number under a cold tray, the tray goes in.</p>
+   <!--card--><p>On the 39,091 test lunches the card left 25.0% fewer hot meals over. The phone left 27.5% fewer, because it knows the exact minute. It also rings, and it learns from each lunch.</p><!--/card-->
+   <p><a href="kitchen.html">Print a card for your own kitchen</a></p>
+  </div>
+  <figure>
+   <figcaption>The card for the lunch on this page, filled in</figcaption>
+   <div class="scroll" tabindex="0" role="region" aria-label="The paper card"><table id="paper-card" class="sheetcard"></table></div>
+  </figure>
  </section>
 </main>
 <footer class="foot">

@@ -227,6 +227,7 @@ tr.us th,tr.us td{font-weight:700;background:var(--cold-soft);color:var(--ink)}
 .four{grid-template-columns:repeat(auto-fit,minmax(7.4rem,1fr))}
 .four label{align-content:end}
 .paper{background:#fff;border-radius:4px;padding:.6rem 1rem;max-width:44em}
+.answers{display:flex;flex-wrap:wrap;gap:.6rem}
 .ask{border:0;padding:0;margin:0;min-width:0;font-size:1.1rem}
 .ask legend{padding:0;font-weight:600}
 .ask p{margin-top:.4rem}
@@ -260,12 +261,21 @@ code{font-size:.92em}
  .kitchen .sheet{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 2px var(--ink)}
 }
 @media(max-width:640px){
- #cases{table-layout:fixed;font-size:.88rem}
+ /* The big table: each kitchen has its name on a line of its own, with the six numbers under it. */
  .scroll:has(#cases){overflow:visible}
+ #cases tr{display:grid;grid-template-columns:repeat(3,1fr 1.25fr);border-bottom:1px solid var(--line)}
+ #cases th,#cases td{border:0;padding:.1rem 0 .45rem}
+ #cases tbody th{grid-column:1/-1;padding:.5rem 0 0;font-weight:600}
+ #cases [colspan="2"]{grid-column:span 2}
  #cases thead{position:sticky;top:0;z-index:1;background:#fff}
- #cases th,#cases td{padding-inline:.12rem}
- #cases thead tr:first-child>td{width:34%}
- #cases thead tr+tr th{font-size:.78rem}
+ #cases thead tr:first-child{border:0}
+ #cases thead tr:first-child>td,#cases thead tr+tr th:first-child{display:none}
+ #cases thead th{padding:.4rem 0 .1rem;line-height:1.2}
+ #cases thead tr+tr th{font-size:.72rem;padding:0 0 .4rem}
+ #cases .rule{border-top:2px solid var(--ink)}
+ #cases td:nth-child(odd):not(:last-child),#cases thead tr+tr th:nth-child(odd):not(:last-child),#cases thead tr:first-child th:not(:last-child),#cases .none{padding-right:.75rem}
+ #cases .none+td{padding-right:0}
+ #cases .rule th{padding:.7rem 0 .4rem;color:var(--soft)}
 
  .bar{padding-block:.4rem}
  nav{gap:0 .65rem;font-size:.95rem}
@@ -285,5 +295,41 @@ code{font-size:.92em}
  .dayhead{grid-template-columns:5.6rem minmax(0,1fr) 3.7rem 4.1rem;gap:.4rem}
  .dayhead{font-size:.78rem}
 }
+/* On a phone the trays come straight under the call, so that both are on the screen together. */
+@media(max-width:640px){
+ .front{display:flex;flex-direction:column}
+ .front .lunch,.front .scene{display:contents}
+ .front .scene>*{order:3;margin-inline:var(--edge)}
+ .front .scene h1{order:0;margin-block:.9rem}
+ .front .call{order:1;min-height:0}
+ .front .call h2{font-size:2.5rem}
+ .front .counter{order:2}
+ .front .line{margin-block:.3rem 1.6rem}
+ .front .scene #where{margin-top:1.4rem}
+ .front>.pair,.front>.claim,.front>section{order:4}
+ .front>.counter{order:2}
+}
+@media(max-width:359px){#cases thead span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.trays li i,.dot,.k,.call{forced-color-adjust:none}}
+/* The paper card */
+.card{background:#fff;color:var(--ink);padding:1rem 1.1rem;margin-block:1rem;box-shadow:inset 0 0 0 2px var(--ink)}
+.card ol{margin:.6rem 0 .8rem;padding-left:1.4rem;list-style:decimal}
+.card table{border-collapse:collapse}
+.card th,.card td{border:1px solid var(--grey);padding:.35rem .6rem;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .blank{min-width:6rem}
+/* The card on the first page, with the numbers that the cook would have written. */
+.sheetcard{background:#fff;box-shadow:0 0 0 2px var(--ink);margin:3px;width:auto}
+.sheetcard th,.sheetcard td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:middle;line-height:1.3}
+.sheetcard th:first-child{padding-left:.6rem;white-space:nowrap}
+.sheetcard td{white-space:nowrap}
+.sheetcard .pen{color:var(--cold);font:italic 600 1.15rem/1.2 var(--body)}
+.sheetcard .goes{background:var(--hot);color:#fff;font-weight:600}
+.picks input{width:5.2rem}
+@media print{
+ body *{visibility:hidden}
+ .card,.card *{visibility:visible}
+ .card{position:absolute;inset:0;box-shadow:none;margin:0}
+ .card .scroll{overflow:visible}
+ .noprint{display:none}
+}
