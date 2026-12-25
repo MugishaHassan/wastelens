@@ -2,6 +2,7 @@
 // What the replay, the challenge and My kitchen share: the words on the call panel, the trays and the forecast.
 const StageLive=typeof module!=='undefined'?require('./live.js'):Live
 const Stage=(()=>{
+ const WARN=.5
  const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
  const $=(s,e=document)=>e.querySelector(s)
  const clock=m=>{m=Math.floor(m+1e-9);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
@@ -10,33 +11,31 @@ const Stage=(()=>{
  const dayName=d=>DAYS[new Date(d+'T12:00:00Z').getUTCDay()]
  const longDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
  // "AGENETS|M/E" is how the city writes it: school, then nursery (M), primary (E) or both.
- const school=s=>{const [a,b]=s.split('|');return a.toLowerCase().replace(/(^|[\s/'-])(\p{L})/gu,(m,x,y)=>x+y.toUpperCase()).replace(/(?<=\S )(De|Du|Des|D')(?=[ \p{L}])/gu,m=>m.toLowerCase())+({M:', nursery',E:', primary'}[b]||'')}
+ const school=s=>{const [a,b]=s.split('|');return a.toLowerCase().replace(/(^|[\s/'-])(\p{L})/gu,(m,x,y)=>x+y.toUpperCase()).replace(/(?<=\S )(De|Du|Des|D')(?=[ \p{L}])/gu,m=>m.toLowerCase()).replace('Reformes','Réformes')+({M:', nursery',E:', primary'}[b]||'')}
 
  // The first call, before the doors open.
  // past: earlier lunches, {n, meals}. more: today's order is bigger than theirs, so more people are expected.
  function first(k,past,p,who='lunches'){
   const hot=Math.ceil(p.first/k.tray),counts=past.map(r=>r.n),low=Math.min(...counts),high=Math.max(...counts),more=past.length&&Math.min(...StageLive.expect(past,k.meals))>low
-  if(p.cold)return {tone:'cold',title:`Heat ${many(hot,'tray')}. Keep ${num(p.cold)} cold.`,why:`Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people. ${more?'More meals are ordered today, so expect more people.':'Heat what the quietest one needed.'} The line will decide the rest.`}
-  const why=!counts.length?'WasteLens holds nothing back until it knows 5 past lunches.'
-   :low>k.meals-k.tray?'The order is no bigger than your quietest recent lunch.'
-   :more?`Many more meals are ordered than on your last ${counts.length} ${who}, so more people may come.`
-   :'A tray takes too long to heat once this lunch has started.'
+  if(p.cold)return {tone:'cold',title:`Heat ${many(hot,'tray')}. Keep ${num(p.cold)} cold.`,why:`Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more?', and more meals are ordered today':''}. So ${hot===1?'1 tray is':`${num(hot)} trays are`} almost sure to be needed.`}
+  const why={new:'WasteLens holds nothing back until it knows 5 past lunches.',slow:'A tray takes too long to heat once this lunch has started.',big:'There are too few trays to hold one back.'}[p.why]??`Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more?', and more meals are ordered today':''}. So every tray is almost sure to be needed.`
   return {tone:'hot',title:`Heat all ${many(hot,'tray')}`,why}
  }
  // The call during lunch. c comes from Live.ask.
  function words(k,c,cold){
   if(c.say==='start'){
-   const why=c.empty?`On a busy day the hot food runs out at ${clock(c.out)}, and a tray needs ${k.cook} minutes.`
+   const why=!c.due?`${num(c.low)} to ${num(c.high)} people will probably eat, and ${num(c.cooked)} meals are heated. There is no reason to wait.`
+    :c.empty?`On a busy day the hot food runs out at ${clock(c.out)}, and a tray needs ${k.cook} minutes.`
     :c.want>k.oven?`Up to ${c.want} more trays may be needed and the oven takes ${k.oven} at a time, so the first ones go in now.`
     :`This is the last safe minute. A tray needs ${k.cook} minutes and lunch closes at ${clock(k.close)}.`
    return {tone:'hot',title:`Heat ${many(c.n,'tray')} now`,why:why+(c.want>c.n&&c.want<=k.oven?` ${num(c.want-c.n)} more may follow.`:'')}
   }
   if(c.say==='stop')return {tone:'cold',title:`Keep the last ${cold===1?'tray':cold} cold`,why:'Enough is hot for everyone still to come.',done:true}
-  // Nothing can be heated any more, and there is a fair chance that it is not enough.
-  if(c.need>=.2&&(c.say==='late'||c.say==='none'))return {tone:'hot',title:'Food may run out',why:`${c.say==='late'?'It is too late to heat another tray.':`Every tray is in, and more than ${num(k.meals)} people may come.`} Get your backup meals ready, or serve smaller portions.`,done:true}
+  // Nothing can be heated any more, and it is probably not enough. Said at one chance in five, half of these warnings were wrong.
+  if(c.need>=WARN&&(c.say==='late'||c.say==='none'))return {tone:'hot',warn:true,title:'Food may run out',why:`${c.say==='late'?'It is too late to heat another tray.':`Every tray is in, and more than ${num(k.meals)} people may come.`} Get your backup meals ready, or serve smaller portions.`,done:true}
   if(c.say==='late')return {tone:'cold',title:`${many(cold,'tray')} ${cold===1?'stays':'stay'} cold`,why:'Too late to heat more before lunch closes.',done:true}
   if(c.say==='none')return {tone:'cold',title:'All trays are in',why:'Nothing is left to decide.',done:true}
-  return c.want?{tone:'cold',title:'Wait',why:`If the line stays like this, heat ${c.want===1?'1 more tray':`the first of ${c.want} more trays`} at ${clock(c.by)}.`,by:c.by}:{tone:'cold',title:'Wait',why:'What is hot looks like enough. The next class will tell.'}
+  return c.want?{tone:'cold',title:'Wait',why:`If the line stays like this, ${c.want===1?'1 more tray goes':`the first of ${c.want} more trays goes`} in by ${clock(c.by)}.`,by:c.by}:{tone:'cold',title:'Wait',why:'What is hot looks like enough. The next class will tell.'}
  }
 
  // Every tray of the day, in the order they are used. The odd-sized one is heated first.
@@ -95,6 +94,8 @@ ${names.map(n=>`<path class="lead" d="M${f(end+(n.c==='ref'?W-R-end:0)+7)} ${f(y
   }catch{}
   navigator.vibrate?.([250,120,250,120,500])
  }
- return {$,clock,num,many,dayName,longDate,school,first,words,trays,paint,chart,ring,unlock}
+ // A browser stays silent until somebody has touched the page.
+ const heard=()=>audio?.state==='running'
+ return {$,clock,num,many,dayName,longDate,school,first,words,trays,paint,chart,ring,unlock,heard}
 })()
 if(typeof module!=='undefined')module.exports=Stage

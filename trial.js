@@ -23,7 +23,7 @@ const Trial=(()=>{
    const a=data.canteens[name],half=seen.has(school(name))?'seen':'new',days={},all=[];let d=0
    for(let i=0;i<a.length;i+=3){
     d+=a[i];if(skip.has(d))continue;const w=weekday(d),same=days[w]??=[],meals=a[i+1],n=a[i+2]
-    if(all.length>=TL.RULE.least){const rows=same.length>=3?same:all,past=TL.normal(rows);out.push({name,half,d,date:iso(d),meals,n,past,rows,upto:rows.length,usual:middle(past.map(r=>r.n))})}
+    if(all.length>=TL.RULE.least){const rows=same.length>=TL.RULE.least?same:all,past=TL.normal(rows);out.push({name,half,d,date:iso(d),meals,n,past,rows,upto:rows.length,usual:middle(past.map(r=>r.n))})}
     if(same.length>=3){const c=city[d]??=[0,0];c[0]+=n;c[1]+=middle(same.slice(-8).map(r=>r.n))}
     const row={n,meals};same.push(row);all.push(row)
    }
@@ -40,13 +40,21 @@ const Trial=(()=>{
  const hours=(x,kitchen)=>({meals:x.meals,tray:kitchen.tray,cook:kitchen.cook,oven:kitchen.oven,spare:kitchen.spare,open:720,close:720+kitchen.minutes})
  const start=(x,rule,kitchen=KITCHEN,o={},line=sizes(x,o))=>TN.lunch(hours(x,kitchen),TL.expect(x.past,x.meals),line.sizes,{...USUAL,...o,rule,shares:line.shares,seed:TN.hash(x.date+x.name)})
  const one=(...a)=>start(...a).run()
- const blank=()=>({lunches:0,meals:0,eaten:0,all:{left:0,short:0},low:{left:0,short:0},live:{left:0,short:0,cold:0,calls:0,held:0,waits:0,waitMin:0,kept:0,rings:0},best:{left:0,short:0}})
- function add(t,x,kitchen,o,rules=['low','live','best']){
+ const blank=()=>({lunches:0,meals:0,eaten:0,all:{left:0,short:0},low:{left:0,short:0},live:{left:0,short:0,cold:0,calls:0,held:0,waits:0,waitMin:0,kept:0,rings:0},best:{left:0,short:0},recount:{left:0,short:0}})
+ function add(t,x,kitchen,o,rules=['low','live','recount','best']){
   if(o.order==='busiest')x={...x,meals:Math.max(...x.past.map(r=>r.n)),past:x.past.map(r=>({n:r.n}))} // no bookings: cook for the busiest recent lunch
   const line=sizes(x,o);t.lunches++;t.meals+=x.meals;t.eaten+=x.n;t.all.left+=Math.max(0,x.meals-x.n);t.all.short+=Math.max(0,x.n-x.meals)
   for(const rule of rules){const r=one(x,rule,kitchen,o,line),q=t[rule];q.left+=r.left;q.short+=r.short;if(rule==='live'){q.cold+=r.cold;q.calls+=r.calls;q.held+=r.cold+r.calls;q.waits+=r.waits;q.waitMin+=r.waitMin;q.kept+=r.cold?1:0;q.rings+=r.rings}}
   return t
  }
- return {KITCHEN,USUAL,copied,lunches,sizes,hours,start,one,blank,add,iso}
+ // The same day with other made-up classes and minutes: in how many of them did the food run out?
+ function others(x,times,rules=['low','live']){
+  const base=TN.school(x.name,x.usual),out={times};for(const r of rules)out[r]=0
+  for(let i=1;i<=times;i++){const line={shares:base,sizes:TN.classes(base,x.n,x.usual,i,TN.hash(x.date+x.name)%2===1)};for(const rule of rules)out[rule]+=TN.lunch(hours(x,KITCHEN),TL.expect(x.past,x.meals),line.sizes,{...USUAL,rule,shares:base,seed:i*7+3}).run().short>0}
+  return out
+ }
+ // One lunch, cooked three ways, as eight numbers for the first page: trays held back, then left over and without a meal for each way, and trays that stayed cold.
+ function brief(x){const line=sizes(x),s=start(x,'live',KITCHEN,{},line),held=s.held,w=s.run(),a=one(x,'all',KITCHEN,{},line),l=one(x,'low',KITCHEN,{},line);return [held,w.left,w.short,w.cold,a.left,a.short,l.left,l.short]}
+ return {KITCHEN,USUAL,copied,lunches,sizes,hours,start,one,others,brief,blank,add,iso}
 })()
 if(typeof module!=='undefined')module.exports=Trial

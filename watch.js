@@ -25,10 +25,12 @@
   $('#where').textContent=Stage.school(x.name)+', '+Stage.longDate(x.date)
   const away=line.sizes.filter(n=>!n).length
   $('#facts').textContent=`${num(x.meals)} chilled meals, ${K.tray} to a tray. The oven takes ${K.oven} trays and needs ${K.cook} minutes.${away?` ${many(away,'class is','classes are')} away.`:''}`
+  const o=REPLAY.others;$('#others').textContent=x.name===REPLAY.name&&x.date===REPLAY.first?` In ${num(o.times)} other made-up lines for this day, heating more when it looks low ran out ${num(o.low)} times, and WasteLens ${o.live?many(o.live,'time'):'never'}.`:''
+  const i=x.name===REPLAY.name?rows.findIndex(r=>r.d.date===x.date):-1;if(i>=0&&quiet(rows[i]))$('#facts').textContent+=` This is a quiet day: trays stayed cold on ${rows.filter(quiet).length} of that year's ${rows.length} lunches.`
   $('#line').innerHTML=line.sizes.map((n,i)=>`<li><b>Class ${i+1}</b><span></span></li>`).join('')
   $('#slide').max=film.live.frames.length-1
   $('#marks').innerHTML=film.live.frames.map((f,i)=>called(i)?`<i style="left:${i/(film.live.frames.length-1)*100}%"></i>`:'').join('')
-  const i=x.name===REPLAY.name?rows.findIndex(r=>r.d.date===x.date):-1;if(i>=0)choose(i)
+  if(i>=0)choose(i)
   mine?setup():show(0)
  }
  function ways(rows){
@@ -85,7 +87,7 @@
  function setup(){
   stop();mine={hold:0,s:null,frames:[]};const p=film.first;document.body.classList.add('mine')
   $('#call').className='call cold';$('#now').textContent=clock(k.open-1);$('#closes').textContent='Doors open at '+clock(k.open)
-  $('#say').textContent='You run the kitchen';$('#why').textContent=p.why.replace(' Heat what the quietest one needed. The line will decide the rest.','')+' How many trays do you heat before the doors open?'
+  $('#say').textContent='You run the kitchen';$('#why').textContent=p.why.replace(/ So [^.]*almost sure to be needed\.$/,'')+' How many trays do you heat before the doors open?'
   const all=Math.ceil(x.meals/K.tray),most=Math.floor(x.meals/K.tray)
   $('#acts').innerHTML=`<label class="first"><input type="range" id="hold" aria-label="Trays to heat before the doors open" min="${all-Math.min(most,15)}" max="${all}" value="${all}"><output id="held">Heat all ${all} trays</output></label><button class="main" data-do="begin">Open the doors</button>`;$('#acts').dataset.html=''
   $('#fuse').hidden=true;const s=begin(0);crowd(snap(s));ways({you:{f:snap(s),held:0}});graph([snap(s)],false);$('#read').textContent=''
@@ -119,7 +121,7 @@
  }
 
  // One school year: every lunch, cooked three ways.
- const rows=REPLAY.lunches.map(d=>{const l=Trial.sizes(d),s=Trial.start(d,'live',K,{},l),r={d,held:s.held,live:s.run()};for(const w of ['all','low'])r[w]=Trial.one(d,w,K,{},l);return r}),quiet=r=>r.live.cold>0
+ const rows=REPLAY.lunches.map(d=>{const [held,a,b,cold,c,e,f,g]=d.is;return {d,held,live:{left:a,short:b,cold},all:{left:c,short:e},low:{left:f,short:g}}}),quiet=r=>r.live.cold>0
  const total=(w,f)=>rows.reduce((a,r)=>a+r[w][f],0),short=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}),plainDay=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
  let bars,chosen=0
  function year(){
@@ -140,7 +142,7 @@
  }
  function choose(i){
   chosen=i;const r=rows[i],gap=r.all.left-r.live.left;$('#lunch').value=i;$('#lunch').setAttribute('aria-valuetext',short(r.d.date));$('#strip .here')?.setAttribute('x',bars.x(i).toFixed(1))
-  $('#that').textContent=`${short(r.d.date)}: ${num(r.d.n)} people came, for ${num(r.d.meals)} meals. ${gap?`${num(r.live.left)} hot meals left over, not ${num(r.all.left)}.`:r.all.left?`${num(r.all.left)} left over either way.`:'Nothing left over either way.'}`
+  $('#that').textContent=`${short(r.d.date)}: ${num(r.d.n)} people came, for ${num(r.d.meals)} meals. ${gap?`${num(r.live.left)} hot meals left over, not ${num(r.all.left)}.${r.all.left>=40&&r.live.left>.7*r.all.left?` Nobody saw this coming: the ${Stage.dayName(r.d.date)}s before fed ${num(Math.min(...r.d.past.map(p=>p.n)))} to ${num(Math.max(...r.d.past.map(p=>p.n)))}, so only ${many(r.held,'tray')} had been kept cold.`:''}`:r.all.left?`${num(r.all.left)} left over either way.`:'Nothing left over either way.'}`
  }
  // Any other real lunch. The full file is only loaded when someone asks.
  let every

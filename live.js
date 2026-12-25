@@ -1,22 +1,25 @@
 'use strict'
-// The WasteLens rule. Cook first what your quietest recent lunch needed. Keep the other trays cold.
-// Then let the lunch line decide, at the last safe minute, whether each cold tray is needed.
+// The WasteLens rule. Heat a tray as soon as it is almost certain to be needed. Keep the others cold.
+// Each class that eats changes the odds. A tray still in doubt waits until the last safe minute, and goes in if it will probably feed someone.
 const Live=(()=>{
  // Chosen on one Finnish school and half of the Nantes canteens. The other half is only for marking.
  const RULE=Object.freeze({
   recent:8,   // earlier lunches to learn from, same weekday when possible
-  least:5,    // with fewer lunches than this, heat everything as usual
+  least:5,    // with fewer lunches than this, heat everything as usual. The same number is needed to look at one weekday only
   strange:.5, // a lunch with less than this share of the usual people was a strike or a trip, not a quiet day
   order:.05,  // ignore a change in the meals ordered up to this size
   spread:.09, // how far today may drift from a recent lunch
   odd:.1,     // share of lunches that look like nothing recent: a trip, a virus, a match
   vary:.12,   // how much a class differs from its usual size on the day
   care:10,    // one person without food counts as much as ten meals left over
+  certain:.85,// heat a tray without waiting once it is this likely to be needed
+  pair:2,     // two or more at a time, so that the cook is not called for every single tray
   sure:.9,    // plan for a fairly busy lunch when working out when food runs out
   slack:.25,  // plan for every tray to take this much longer than it should
   answer:2,   // plan for the cook to need these minutes to answer a call
   spare:3,    // and keep these minutes in hand, unless the kitchen asks for more
   batch:3,    // trays due within these minutes of each other go in together
+  lost:.03,   // share of the meals served that nobody taps, until a kitchen's own leftovers show how many it is there
   quiet:.02,  // below this chance of needing more, stop
   most:.4})   // never hold back more than this share of the meals
  const day=d=>new Date(d+'T12:00:00Z').getUTCDay()
@@ -26,7 +29,7 @@ const Live=(()=>{
   const prior=log.filter(r=>r.date<date).sort((a,b)=>a.date<b.date?-1:1)
   if(prior.length<RULE.least)return []
   const same=prior.filter(r=>day(r.date)===day(date))
-  return normal(same.length>=3?same:prior)
+  return normal(same.length>=RULE.least?same:prior)
  }
  // How many to expect after each of those lunches. More meals ordered than on that day means more people are coming, so its count
  // grows with the order. Never the other way round. Where nobody wrote the old order down, it was at most a fifth above the busiest day.
@@ -55,6 +58,8 @@ const Live=(()=>{
   while(j<4)out[j++]=p.n[p.n.length-1]
   return {n:p.n,w,low:out[0],likely:out[1],high:out[2],busy:out[3]}
  }
+ // The chance that more than x people eat.
+ const chance=(v,x)=>{let q=0;for(let i=0;i<v.n.length;i++)if(v.n[i]>x)q+=v.w[i];return q}
  // Cold trays worth heating: each must be expected to feed people more than it wastes, ten to one.
  function wanted(v,supply,tray,most){
   let k=0
@@ -66,18 +71,24 @@ const Live=(()=>{
  const slow=k=>k.cook*(1+RULE.slack)+RULE.answer
  const spare=k=>k.spare??RULE.spare
  const loads=(k,from)=>Math.max(0,Math.floor((k.close-spare(k)-from)/slow(k)+1e-9))
+ // If nobody can watch the line, because the phone broke or was forgotten, all cold trays go in at one minute that the cook wrote down
+ // before lunch. It leaves time for every load, and it is early enough for the busiest of the recent lunches.
+ function alone(k,cold,counts){
+  if(!cold||!counts.length)return null
+  const first=k.meals-cold*k.tray,most=Math.max(...counts),end=k.close-spare(k)-Math.ceil(cold/k.oven)*slow(k)
+  return Math.max(k.open,Math.floor(Math.min(end,most>first?k.open+(k.close-k.open)*first/most-slow(k)-spare(k):Infinity)))
+ }
  function plan(k,counts,here=1){
-  if(!counts.length)return {first:k.meals,cold:0}
-  const spare=Math.ceil((k.meals-Math.min(...counts)*here)/k.tray)
-  const cold=Math.max(0,Math.min(loads(k,k.open)*k.oven,Math.floor(k.meals*RULE.most/k.tray),spare))
-  return {first:k.meals-cold*k.tray,cold}
+  if(!counts.length)return {first:k.meals,cold:0,why:'new'}
+  const v=look(prior(counts,here)),slots=loads(k,k.open),most=Math.min(slots*k.oven,Math.floor(k.meals*RULE.most/k.tray));let cold=0
+  while(cold<most&&chance(v,k.meals-(cold+1)*k.tray)<RULE.certain)cold++
+  return {first:k.meals-cold*k.tray,cold,why:cold?'line':!slots?'slow':!most?'big':'sure'}
  }
  // Each cold tray has its own last safe minute. s: now, seen, share (part that has eaten), cooked (trays in the oven included),
  // cold trays left, ready (finish times of the trays in the oven)
  function call(k,v,s,next=1){
   const oven=s.ready.filter(t=>t>s.now).sort((a,b)=>a-b),free=oven.length<k.oven?s.now:oven[oven.length-k.oven]
-  let need=0;for(let i=0;i<v.n.length;i++)if(v.n[i]>s.cooked)need+=v.w[i]
-  const base={need,want:0,n:0,by:null,out:null}
+  const need=chance(v,s.cooked),base={need,want:0,n:0,by:null,out:null,low:v.low,high:v.high,cooked:s.cooked}
   if(!s.cold)return {...base,say:'none'}
   const fits=Math.floor((k.close-1-free)/k.cook)*k.oven
   if(fits<=0)return {...base,say:'late'}
@@ -87,9 +98,12 @@ const Live=(()=>{
   const want=wanted(v,s.cooked,k.tray,Math.min(s.cold,fits)),end=k.close-spare(k)
   if(!want)return {...base,say:'wait',out:out(0)}
   const by=j=>{const o=out(j);return Math.min(end-Math.ceil((want-j+oven.length)/k.oven)*slow(k),o==null?Infinity:o-slow(k)-spare(k))}
-  let n=0;const most=k.oven-oven.length;if(by(0)<s.now+next)while(n<want&&n<most&&by(n)<s.now+next+RULE.batch)n++
+  let n=0,e=0;const most=k.oven-oven.length;if(by(0)<s.now+next)while(n<want&&n<most&&by(n)<s.now+next+RULE.batch)n++
+  // Almost certain to be needed: waiting would save nothing, and an oven that stops later can no longer spoil it.
+  while(e<want&&e<most&&chance(v,s.cooked+e*k.tray)>=RULE.certain)e++
+  if(e>n&&(e>=Math.min(RULE.pair,want)||e===most))n=e
   const o=out(0),empty=o!=null&&o-slow(k)-spare(k)<=end-Math.ceil((want+oven.length)/k.oven)*slow(k)
-  return {...base,say:n?'start':'wait',want,n,by:Math.max(by(0),free),out:o,empty}
+  return {...base,say:n?'start':'wait',want,n,due:by(0)<s.now+next,by:Math.max(by(0),free),out:o,empty}
  }
  // What the cook is asked to do now. A call stays up until it is answered. Only two things take it away:
  // it is too late for a tray to be ready, or the line has shown that no more food is needed.
@@ -112,13 +126,13 @@ const Live=(()=>{
   return {seen,groups:Math.max(1,come),here:all?here/all:1,share:part(known),through:part(through),late}
  }
  // One look at the lunch. My kitchen, the replay and the test on real canteens all decide with this.
- // s: now, cooked, cold, ready. up: the call already on the screen, or null.
+ // s: now, cooked, cold, ready. up: the call already on the screen, or null. k.lost: meals served for each one tapped, less one.
  let last={}
  function now(k,counts,classes,s,up){
-  const p=progress(classes,k,s.now),key=counts.join()+'|'+p.here;if(last.key!==key)last={key,prior:prior(counts,p.here)}
+  const q=progress(classes,k,s.now),p={...q,seen:q.seen*(1+(k.lost||0))},key=counts.join()+'|'+p.here;if(last.key!==key)last={key,prior:prior(counts,p.here)}
   const view=look(last.prior,p),gone=p.seen+(p.through-p.share)*view.likely // counted, and a fair share of today's likely total for the rest
   return {p,view,call:ask(k,view,{...s,seen:gone,share:p.through},up)}
  }
- return {RULE,middle,normal,recent,expect,prior,look,wanted,plan,call,ask,progress,now}
+ return {RULE,middle,normal,recent,expect,prior,look,chance,wanted,alone,plan,call,ask,progress,now}
 })()
 if(typeof module!=='undefined')module.exports=Live

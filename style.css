@@ -36,7 +36,7 @@ nav a[aria-current]{border-color:var(--ink)}
 
 /* The call: the one loud thing on the page. */
 .lunch{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
-.call{color:#fff;background:var(--cold);padding:1.1rem var(--edge) 1.2rem;display:flex;flex-direction:column;gap:.8rem;min-height:22.5rem;transition:background-color .25s}
+.call{color:#fff;background:var(--cold);padding:1.1rem var(--edge) 1.2rem;display:flex;flex-direction:column;gap:.8rem;min-height:24rem;transition:background-color .25s}
 .call.hot{background:var(--hot)}
 .time{display:flex;align-items:baseline;gap:.9rem;font-size:1.15rem}
 .time b{font-size:2.5rem;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
@@ -226,8 +226,12 @@ tr.us th,tr.us td{font-weight:700;background:var(--cold-soft);color:var(--ink)}
 .again .huge{font-size:clamp(2.2rem,5vw,4.2rem);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 .four{grid-template-columns:repeat(auto-fit,minmax(7.4rem,1fr))}
 .four label{align-content:end}
-.tick{display:flex;gap:.6rem;align-items:center;min-height:2.75rem}
-.tick input{width:1.35rem;height:1.35rem;accent-color:var(--ink)}
+.paper{background:#fff;border-radius:4px;padding:.6rem 1rem;max-width:44em}
+.ask{border:0;padding:0;margin:0;min-width:0;font-size:1.1rem}
+.ask legend{padding:0;font-weight:600}
+.ask p{margin-top:.4rem}
+.tick,.ask label{display:flex;gap:.7rem;align-items:center;min-height:2.75rem}
+.tick input,.ask input{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--ink)}
 td.bad{color:#9a2f06;font-weight:600}
 thead th[colspan]{color:var(--ink)}
 .tally{display:grid;gap:.9rem;min-height:12rem;align-content:center}
@@ -257,13 +261,15 @@ code{font-size:.92em}
 }
 @media(max-width:640px){
  #cases{table-layout:fixed;font-size:.88rem}
+ .scroll:has(#cases){overflow:visible}
+ #cases thead{position:sticky;top:0;z-index:1;background:#fff}
  #cases th,#cases td{padding-inline:.12rem}
  #cases thead tr:first-child>td{width:34%}
  #cases thead tr+tr th{font-size:.78rem}
 
  .bar{padding-block:.4rem}
  nav{gap:0 .65rem;font-size:.95rem}
- .call{min-height:19.5rem;padding-block:1.1rem 1.2rem}
+ .call{min-height:20rem;padding-block:1.1rem 1.2rem}
  .time b{font-size:2.1rem}
  #why{font-size:1.08rem}
  .line{grid-template-columns:repeat(auto-fill,minmax(4.9rem,1fr))}

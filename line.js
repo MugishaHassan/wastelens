@@ -19,23 +19,29 @@ const Line=(()=>{
   if(away&&n<usual){let gone=usual-n;const ix=[...w.keys()];while(gone>=size*.9&&ix.length>1){w[ix.splice(Math.floor(r()*ix.length),1)[0]]=0;gone-=size}}
   return split(w,n)
  }
- // o.rule: 'live', 'all' (heat everything first), 'low' (heat more when it looks low), 'best' (knows the total), 'hand' (a person decides, o.hold trays held back)
+ // o.rule: 'live', 'all' (heat everything first), 'low' (heat more when it looks low), 'best' (knows the total), 'hand' (a person decides, o.hold trays held back),
+ // 'recount' (after each class, divide the people so far by the share of the classes that has eaten, and heat for that number and one spare tray)
  // o.stop: [a, b], the oven stops a minutes after the doors open, for b minutes, and every tray in it is that much later.
  // o.answer: minutes between the call and the trays going in. o.count: 'all' classes are counted, or 'none', when the cook only taps them.
- // o.miss: share of the meals served that nobody counts. o.tap: minutes before a class that has eaten is tapped.
+ // o.dead: minutes after the doors open when the phone stops. From then on the cook only has the time written down before lunch.
+ // o.miss: share of the meals served that nobody counts. o.lost: the share that WasteLens allows for. o.learned: it has worked that out
+ // from the leftovers of the lunches before this one, at which just as many were missed. o.tap: minutes before a class that has eaten is tapped.
  function lunch(k,counts,sizes,o={}){
-  const {rule='live',slow=0,stop=null,shares=null,told='before',rush=0,seed=1,answer=2,count='all',miss=0,tap=0}=o,G=sizes.length,slot=(k.close-k.open-4)/G,n=sizes.reduce((a,b)=>a+b,0),times=[],upto=[0]
+  const {rule='live',slow=0,stop=null,dead=null,shares=null,told='before',rush=0,seed=1,answer=2,count='all',miss=0,tap=0,learned=false}=o,G=sizes.length,slot=(k.close-k.open-4)/G,n=sizes.reduce((a,b)=>a+b,0),times=[],upto=[0]
   // Classes come evenly, or with rush: some take far longer than others to come through.
   const ends=[];if(rush){const r=rng(seed),w=sizes.map(()=>Math.exp(rush*gauss(r))),all=w.reduce((a,b)=>a+b,0);let at=0;for(const x of w)ends.push(k.open+(k.close-k.open-4)*(at+=x)/all)}
   const from=i=>rush?i?ends[i-1]:k.open:k.open+i*slot,to=i=>rush?ends[i]:k.open+(i+1)*slot
   sizes.forEach((m,i)=>{for(let j=0;j<m;j++)times.push(Math.min(k.close-.5,rush?from(i)+(to(i)-from(i))*(j+.5)/m:k.open+slot*(i+(j+.5)/m)));upto.push(upto[i]+m)})
   const part=shares||sizes.map(()=>1),here0=told==='before'?part.reduce((a,s,i)=>a+(sizes[i]?s:0),0)/part.reduce((a,b)=>a+b,0):1
   const p=rule==='all'?{first:k.meals,cold:0}:rule==='hand'?{first:k.meals-o.hold*k.tray,cold:o.hold}:LineLive.plan(k,counts,here0)
+  const by=rng(seed+5),tapped=m=>{let c=0;for(let j=0;j<m;j++)if(by()>=miss)c++;return c},noted=miss?sizes.map(tapped):sizes
+  const before=learned?counts.reduce((a,b)=>a+b,0):0,lost=learned?before/tapped(before)-1:o.lost||0
+  const alone=dead==null?null:LineLive.alone(k,p.cold,counts)
   const s={k,n,sizes,times,slot,first:p.first,held:p.cold,now:k.open-1,stock:p.first,cooked:p.first,cold:p.cold,ovens:[],came:0,queue:[],done:0,calls:[],rings:0,waits:0,waitMin:0,view:null,say:null,why:null,asked:0,began:0,over:false,cook:k.cook,up:null}
   // What the cook has tapped so far. An absent class is marked before lunch, when its turn passes ('seen') or never.
-  const taps=()=>{const been=i=>i<s.done&&to(i)+tap<=s.now;return part.map((size,i)=>!sizes[i]&&(told==='before'||told==='seen'&&been(i))?{size,state:'away',n:0}:been(i)?{size,state:'done',n:count==='all'?Math.round(sizes[i]*(1-miss)):null}:{size,state:'todo',n:0})}
+  const taps=()=>{const been=i=>i<s.done&&to(i)+tap<=s.now;return part.map((size,i)=>!sizes[i]&&(told==='before'||told==='seen'&&been(i))?{size,state:'away',n:0}:been(i)?{size,state:'done',n:count==='all'?noted[i]:null}:{size,state:'todo',n:0})}
   // Staff tap a tray when it comes out, so the app plans the rest of lunch on the slowest tray it has timed.
-  const look=()=>LineLive.now(s.cook===k.cook?k:{...k,cook:s.cook},counts,taps(),{now:s.now,cooked:s.cooked,cold:s.cold,ready:s.ovens.filter(x=>!x.out).map(x=>Math.max(s.now+1,x.from+s.cook))},s.up)
+  const look=()=>LineLive.now({...k,cook:s.cook,lost},counts,taps(),{now:s.now,cooked:s.cooked,cold:s.cold,ready:s.ovens.filter(x=>!x.out).map(x=>Math.max(s.now+1,x.from+s.cook))},s.up)
   const inOven=()=>{let c=0;for(const x of s.ovens)if(x.end>s.now)c++;return c}
   const canStart=()=>!s.over&&s.cold>0&&inOven()<k.oven
   function start(){if(!canStart())return false;s.cold--;s.cooked+=k.tray;s.calls.push(s.now);let end=s.now+k.cook+slow;if(stop){const a=k.open+stop[0],b=a+stop[1];if(s.now<b&&end>a)end+=b-Math.max(a,s.now)}s.ovens.push({from:s.now,end:end<=k.close?end:Infinity});return true}
@@ -51,6 +57,10 @@ const Line=(()=>{
   }
   function decide(){
    if(rule==='low')return s.now>k.open+4&&s.now+k.cook<=k.close-1&&s.stock+inOven()*k.tray-s.queue.length<=s.came/Math.max(1,s.now-k.open)*(k.cook+1)
+   if(rule==='recount'){
+    let been=0,seen=0,due=0,all=0;for(const c of taps()){all+=c.size;if(c.state==='away')continue;due+=c.size;if(c.state==='done'&&c.n!=null){been+=c.size;seen+=c.n}}
+    return counts.length>0&&s.done>0&&s.now+k.cook<=k.close-1&&(been?seen/been*due:LineLive.middle(counts)*due/all)+k.tray>s.cooked
+   }
    return rule==='best'&&s.now+k.cook<=k.close-1&&n>s.cooked
   }
   function step(){
@@ -59,7 +69,7 @@ const Line=(()=>{
    for(const x of s.ovens)if(!x.out&&x.end<=s.now){x.out=true;s.cook=Math.max(s.cook,x.end-x.from);s.stock+=k.tray;while(s.queue.length&&s.stock){s.waits++;s.waitMin+=s.now-s.queue.shift();s.stock--}}
    while(s.came<times.length&&times[s.came]<=s.now){if(s.stock&&!s.queue.length)s.stock--;else s.queue.push(times[s.came]);s.came++}
    while(s.done<G&&to(s.done)<=s.now)s.done++
-   s.began=s.asked=0;if(rule==='live')live();else if(rule!=='all'&&rule!=='hand')while(decide()&&start())s.began++
+   s.began=s.asked=0;if(rule==='live'&&dead!=null&&s.now>=k.open+dead){while(s.now>=alone&&s.now+k.cook<=k.close-1&&start())s.began++}else if(rule==='live')live();else if(rule!=='all'&&rule!=='hand')while(decide()&&start())s.began++
    if(s.now>=k.close)s.over=true
    return s
   }
