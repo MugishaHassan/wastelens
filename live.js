@@ -5,22 +5,34 @@ const Live=(()=>{
  // Chosen on one Finnish school and half of the Nantes canteens. The other half is only for marking.
  const RULE=Object.freeze({
   recent:8,   // earlier lunches to learn from, same weekday when possible
-  least:5,    // with fewer lunches than this, cook everything as usual
+  least:5,    // with fewer lunches than this, heat everything as usual
+  strange:.5, // a lunch with less than this share of the usual people was a strike or a trip, not a quiet day
+  order:.05,  // ignore a change in the meals ordered up to this size
   spread:.09, // how far today may drift from a recent lunch
   odd:.1,     // share of lunches that look like nothing recent: a trip, a virus, a match
-  vary:.15,   // how much a class differs from its usual size on the day
+  vary:.12,   // how much a class differs from its usual size on the day
   care:10,    // one person without food counts as much as ten meals left over
-  sure:.95,   // plan for a fairly busy lunch when working out when food runs out
-  slack:.2,   // plan for every tray to take this much longer than it should
-  margin:4,   // and keep these minutes spare at the end
+  sure:.9,    // plan for a fairly busy lunch when working out when food runs out
+  slack:.25,  // plan for every tray to take this much longer than it should
+  answer:2,   // plan for the cook to need these minutes to answer a call
+  spare:3,    // and keep these minutes in hand, unless the kitchen asks for more
+  batch:3,    // trays due within these minutes of each other go in together
   quiet:.02,  // below this chance of needing more, stop
   most:.4})   // never hold back more than this share of the meals
  const day=d=>new Date(d+'T12:00:00Z').getUTCDay()
+ const middle=a=>[...a].sort((x,y)=>x-y)[a.length>>1]
+ const normal=rows=>{const least=RULE.strange*middle(rows.slice(-RULE.recent).map(r=>r.n));return rows.filter(r=>r.n>=least).slice(-RULE.recent)}
  function recent(log,date){
   const prior=log.filter(r=>r.date<date).sort((a,b)=>a.date<b.date?-1:1)
   if(prior.length<RULE.least)return []
   const same=prior.filter(r=>day(r.date)===day(date))
-  return (same.length>=3?same:prior).slice(-RULE.recent).map(r=>r.n)
+  return normal(same.length>=3?same:prior)
+ }
+ // How many to expect after each of those lunches. More meals ordered than on that day means more people are coming, so its count
+ // grows with the order. Never the other way round. Where nobody wrote the old order down, it was at most a fifth above the busiest day.
+ function expect(rows,meals){
+  const top=1.2*Math.max(0,...rows.map(r=>r.n))
+  return rows.map(r=>Math.round(r.n*Math.max(1,meals/(r.meals||top)/(1+RULE.order))))
  }
  // How likely each final count is before anyone arrives. here: share of the school that is in today.
  function prior(counts,here=1){
@@ -51,35 +63,62 @@ const Live=(()=>{
    if(g<=0)break}
   return k
  }
- const slow=k=>k.cook*(1+RULE.slack)
- const loads=(k,from)=>Math.max(0,Math.floor((k.close-RULE.margin-from)/slow(k)+1e-9))
+ const slow=k=>k.cook*(1+RULE.slack)+RULE.answer
+ const spare=k=>k.spare??RULE.spare
+ const loads=(k,from)=>Math.max(0,Math.floor((k.close-spare(k)-from)/slow(k)+1e-9))
  function plan(k,counts,here=1){
   if(!counts.length)return {first:k.meals,cold:0}
   const spare=Math.ceil((k.meals-Math.min(...counts)*here)/k.tray)
   const cold=Math.max(0,Math.min(loads(k,k.open)*k.oven,Math.floor(k.meals*RULE.most/k.tray),spare))
   return {first:k.meals-cold*k.tray,cold}
  }
- // s: now, seen, share, cooked (trays in the oven included), cold trays left, ready (finish times of trays in the oven)
+ // Each cold tray has its own last safe minute. s: now, seen, share (part that has eaten), cooked (trays in the oven included),
+ // cold trays left, ready (finish times of the trays in the oven)
  function call(k,v,s,next=1){
   const oven=s.ready.filter(t=>t>s.now).sort((a,b)=>a-b),free=oven.length<k.oven?s.now:oven[oven.length-k.oven]
   let need=0;for(let i=0;i<v.n.length;i++)if(v.n[i]>s.cooked)need+=v.w[i]
-  const base={need,want:0,by:null,out:null}
+  const base={need,want:0,n:0,by:null,out:null}
   if(!s.cold)return {...base,say:'none'}
-  if(free+k.cook>k.close-1)return {...base,say:'late'}
+  const fits=Math.floor((k.close-1-free)/k.cook)*k.oven
+  if(fits<=0)return {...base,say:'late'}
   if(need<RULE.quiet)return {...base,say:'stop'}
-  const out=v.busy>s.cooked&&s.share<1?s.now+(k.close-s.now)*Math.max(0,s.cooked-s.seen)/(v.busy-s.seen):null
-  const want=wanted(v,s.cooked,k.tray,Math.min(s.cold,Math.max(1,loads(k,free)*k.oven)))
-  const last=k.close-RULE.margin-Math.ceil((Math.max(1,want)+oven.length)/k.oven)*slow(k)
-  if(!want)return {...base,say:'wait',out,by:last}
-  const empty=out==null?Infinity:out-slow(k)-RULE.margin,by=Math.min(last,empty)
-  return {...base,say:Math.max(by,free)<s.now+next&&free<=s.now?'start':'wait',want,by:Math.max(by,free),out,empty:empty<=last}
+  // On a busy day, the minute when the food runs out if j more trays are heated.
+  const out=j=>{const have=s.cooked+j*k.tray;return v.busy>have&&s.share<1?s.now+(k.close-s.now)*Math.max(0,have-s.seen)/(v.busy-s.seen):null}
+  const want=wanted(v,s.cooked,k.tray,Math.min(s.cold,fits)),end=k.close-spare(k)
+  if(!want)return {...base,say:'wait',out:out(0)}
+  const by=j=>{const o=out(j);return Math.min(end-Math.ceil((want-j+oven.length)/k.oven)*slow(k),o==null?Infinity:o-slow(k)-spare(k))}
+  let n=0;const most=k.oven-oven.length;if(by(0)<s.now+next)while(n<want&&n<most&&by(n)<s.now+next+RULE.batch)n++
+  const o=out(0),empty=o!=null&&o-slow(k)-spare(k)<=end-Math.ceil((want+oven.length)/k.oven)*slow(k)
+  return {...base,say:n?'start':'wait',want,n,by:Math.max(by(0),free),out:o,empty}
  }
- // classes: {size, state:'todo'|'done'|'away', n}
- function progress(classes){
-  let all=0,here=0,done=0,seen=0,groups=0
-  for(const c of classes){all+=c.size;if(c.state==='away')continue;here+=c.size;groups++;if(c.state==='done'){done+=c.size;seen+=c.n}}
-  return {seen,groups:Math.max(1,groups),here:all?here/all:1,share:here?Math.min(1,done/here):1}
+ // What the cook is asked to do now. A call stays up until it is answered. Only two things take it away:
+ // it is too late for a tray to be ready, or the line has shown that no more food is needed.
+ // up: the call already on the screen, {n, t}, or null. The answer adds n, the trays to put in now.
+ function ask(k,v,s,up){
+  const c=call(k,v,s),room=Math.min(s.cold,k.oven-s.ready.filter(t=>t>s.now).length)
+  if(up&&room>0&&c.say!=='late'&&c.say!=='stop')return {...c,say:'start',want:Math.max(c.want,up.n),n:Math.min(Math.max(up.n,c.n),room),since:up.t}
+  return c.n?{...c,since:s.now}:c
  }
- return {RULE,recent,prior,look,wanted,plan,call,progress}
+ // classes: {size, state:'todo'|'done'|'away', n: people counted, or null when a class ate and nobody counted}
+ // share: part of today's crowd that was counted. through: part that has eaten, counted or not.
+ // A class that should have been by now, but was not tapped, counts as eaten and not counted. late: which ones.
+ function progress(classes,k,now){
+  const late=[];let come=0,been=0
+  for(const c of classes)if(c.state!=='away'){come++;if(c.state==='done')been++}
+  if(k){const due=Math.floor(come*Math.min(1,Math.max(0,(now-k.open)/Math.max(1,k.close-k.open-4))))-1;for(let i=0;i<classes.length&&been+late.length<due;i++)if(classes[i].state==='todo')late.push(i)}
+  let all=0,here=0,through=0,known=0,seen=0
+  classes.forEach((c,i)=>{all+=c.size;if(c.state==='away')return;here+=c.size;if(c.state==='done'||late.includes(i))through+=c.size;if(c.state==='done'&&c.n!=null){known+=c.size;seen+=c.n}})
+  const part=x=>here?Math.min(1,x/here):1
+  return {seen,groups:Math.max(1,come),here:all?here/all:1,share:part(known),through:part(through),late}
+ }
+ // One look at the lunch. My kitchen, the replay and the test on real canteens all decide with this.
+ // s: now, cooked, cold, ready. up: the call already on the screen, or null.
+ let last={}
+ function now(k,counts,classes,s,up){
+  const p=progress(classes,k,s.now),key=counts.join()+'|'+p.here;if(last.key!==key)last={key,prior:prior(counts,p.here)}
+  const view=look(last.prior,p),gone=p.seen+(p.through-p.share)*view.likely // counted, and a fair share of today's likely total for the rest
+  return {p,view,call:ask(k,view,{...s,seen:gone,share:p.through},up)}
+ }
+ return {RULE,middle,normal,recent,expect,prior,look,wanted,plan,call,ask,progress,now}
 })()
 if(typeof module!=='undefined')module.exports=Live

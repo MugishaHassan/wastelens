@@ -19,30 +19,37 @@ const Line=(()=>{
   if(away&&n<usual){let gone=usual-n;const ix=[...w.keys()];while(gone>=size*.9&&ix.length>1){w[ix.splice(Math.floor(r()*ix.length),1)[0]]=0;gone-=size}}
   return split(w,n)
  }
- // o.rule: 'live', 'all' (cook everything first), 'low' (cook more when it looks low), 'best' (knows the total), 'hand' (a person decides, o.hold trays held back)
+ // o.rule: 'live', 'all' (heat everything first), 'low' (heat more when it looks low), 'best' (knows the total), 'hand' (a person decides, o.hold trays held back)
+ // o.stop: [a, b], the oven stops a minutes after the doors open, for b minutes, and every tray in it is that much later.
+ // o.answer: minutes between the call and the trays going in. o.count: 'all' classes are counted, or 'none', when the cook only taps them.
+ // o.miss: share of the meals served that nobody counts. o.tap: minutes before a class that has eaten is tapped.
  function lunch(k,counts,sizes,o={}){
-  const {rule='live',slow=0,shares=null,told='before',rush=0,seed=1}=o,G=sizes.length,slot=(k.close-k.open-4)/G,n=sizes.reduce((a,b)=>a+b,0),times=[],upto=[0]
+  const {rule='live',slow=0,stop=null,shares=null,told='before',rush=0,seed=1,answer=2,count='all',miss=0,tap=0}=o,G=sizes.length,slot=(k.close-k.open-4)/G,n=sizes.reduce((a,b)=>a+b,0),times=[],upto=[0]
   // Classes come evenly, or with rush: some take far longer than others to come through.
   const ends=[];if(rush){const r=rng(seed),w=sizes.map(()=>Math.exp(rush*gauss(r))),all=w.reduce((a,b)=>a+b,0);let at=0;for(const x of w)ends.push(k.open+(k.close-k.open-4)*(at+=x)/all)}
   const from=i=>rush?i?ends[i-1]:k.open:k.open+i*slot,to=i=>rush?ends[i]:k.open+(i+1)*slot
   sizes.forEach((m,i)=>{for(let j=0;j<m;j++)times.push(Math.min(k.close-.5,rush?from(i)+(to(i)-from(i))*(j+.5)/m:k.open+slot*(i+(j+.5)/m)));upto.push(upto[i]+m)})
   const part=shares||sizes.map(()=>1),here0=told==='before'?part.reduce((a,s,i)=>a+(sizes[i]?s:0),0)/part.reduce((a,b)=>a+b,0):1
   const p=rule==='all'?{first:k.meals,cold:0}:rule==='hand'?{first:k.meals-o.hold*k.tray,cold:o.hold}:LineLive.plan(k,counts,here0)
-  const s={k,n,sizes,times,slot,first:p.first,held:p.cold,now:k.open-1,stock:p.first,cooked:p.first,cold:p.cold,ovens:[],came:0,queue:[],done:0,calls:[],waits:0,waitMin:0,view:null,say:null,why:null,began:0,over:false,cook:k.cook}
-  let known=-1,share=0,was=-1,base=null
-  function see(){
-   if(known===s.done)return
-   known=s.done;let here=0,through=0,all=0,g=0
-   for(let i=0;i<G;i++){all+=part[i];if(!sizes[i]&&(told==='before'||told==='seen'&&i<s.done))continue;here+=part[i];g++;if(i<s.done)through+=part[i]}
-   if(here!==was){was=here;base=LineLive.prior(counts,here/all)}
-   share=here?Math.min(1,through/here):1;s.view=LineLive.look(base,{seen:upto[s.done],share,groups:Math.max(1,g)})
-  }
+  const s={k,n,sizes,times,slot,first:p.first,held:p.cold,now:k.open-1,stock:p.first,cooked:p.first,cold:p.cold,ovens:[],came:0,queue:[],done:0,calls:[],rings:0,waits:0,waitMin:0,view:null,say:null,why:null,asked:0,began:0,over:false,cook:k.cook,up:null}
+  // What the cook has tapped so far. An absent class is marked before lunch, when its turn passes ('seen') or never.
+  const taps=()=>{const been=i=>i<s.done&&to(i)+tap<=s.now;return part.map((size,i)=>!sizes[i]&&(told==='before'||told==='seen'&&been(i))?{size,state:'away',n:0}:been(i)?{size,state:'done',n:count==='all'?Math.round(sizes[i]*(1-miss)):null}:{size,state:'todo',n:0})}
+  // Staff tap a tray when it comes out, so the app plans the rest of lunch on the slowest tray it has timed.
+  const look=()=>LineLive.now(s.cook===k.cook?k:{...k,cook:s.cook},counts,taps(),{now:s.now,cooked:s.cooked,cold:s.cold,ready:s.ovens.filter(x=>!x.out).map(x=>Math.max(s.now+1,x.from+s.cook))},s.up)
   const inOven=()=>{let c=0;for(const x of s.ovens)if(x.end>s.now)c++;return c}
   const canStart=()=>!s.over&&s.cold>0&&inOven()<k.oven
-  function start(){if(!canStart())return false;s.cold--;s.cooked+=k.tray;s.calls.push(s.now);const end=s.now+k.cook+slow;s.ovens.push({from:s.now,end:end<=k.close?end:Infinity});return true}
-  // Staff tap a tray when it comes out, so the app plans the rest of lunch on the slowest tray it has timed.
+  function start(){if(!canStart())return false;s.cold--;s.cooked+=k.tray;s.calls.push(s.now);let end=s.now+k.cook+slow;if(stop){const a=k.open+stop[0],b=a+stop[1];if(s.now<b&&end>a)end+=b-Math.max(a,s.now)}s.ovens.push({from:s.now,end:end<=k.close?end:Infinity});return true}
+  function live(){
+   if(!counts.length)return
+   for(;;){
+    const l=look(),c=l.call;s.view=l.view;s.say=c
+    if(!c.n){s.up=null;return}
+    if(!s.up){s.up={n:c.n,t:s.now};s.asked=c.n;s.rings++}
+    if(s.now<s.up.t+answer)return
+    s.why=c;s.up=null;for(let i=0;i<c.n&&start();i++)s.began++
+   }
+  }
   function decide(){
-   if(rule==='live'){see();s.say=LineLive.call(s.cook===k.cook?k:{...k,cook:s.cook},s.view,{now:s.now,seen:upto[s.done],share,cooked:s.cooked,cold:s.cold,ready:s.ovens.filter(x=>!x.out).map(x=>Math.max(s.now+1,x.from+s.cook))});return s.say.say==='start'}
    if(rule==='low')return s.now>k.open+4&&s.now+k.cook<=k.close-1&&s.stock+inOven()*k.tray-s.queue.length<=s.came/Math.max(1,s.now-k.open)*(k.cook+1)
    return rule==='best'&&s.now+k.cook<=k.close-1&&n>s.cooked
   }
@@ -52,13 +59,13 @@ const Line=(()=>{
    for(const x of s.ovens)if(!x.out&&x.end<=s.now){x.out=true;s.cook=Math.max(s.cook,x.end-x.from);s.stock+=k.tray;while(s.queue.length&&s.stock){s.waits++;s.waitMin+=s.now-s.queue.shift();s.stock--}}
    while(s.came<times.length&&times[s.came]<=s.now){if(s.stock&&!s.queue.length)s.stock--;else s.queue.push(times[s.came]);s.came++}
    while(s.done<G&&to(s.done)<=s.now)s.done++
-   s.began=0;if(rule!=='all'&&rule!=='hand')while(decide()){if(!s.began)s.why=s.say;if(!start())break;s.began++}
+   s.began=s.asked=0;if(rule==='live')live();else if(rule!=='all'&&rule!=='hand')while(decide()&&start())s.began++
    if(s.now>=k.close)s.over=true
    return s
   }
-  s.step=step;s.start=start;s.canStart=canStart;s.see=()=>{see();return s.view};s.share=()=>share
+  s.step=step;s.start=start;s.canStart=canStart;s.see=()=>s.view=counts.length?look().view:null
   s.run=()=>{while(!s.over)step();return s.result()}
-  s.result=()=>({first:p.first,heated:s.cooked,left:s.cooked-(s.came-s.queue.length),short:s.queue.length,cold:s.cold,calls:s.calls.length,waits:s.waits,waitMin:s.waitMin})
+  s.result=()=>({first:p.first,heated:s.cooked,left:s.cooked-(s.came-s.queue.length),short:s.queue.length,cold:s.cold,calls:s.calls.length,rings:s.rings,waits:s.waits,waitMin:s.waitMin})
   return s
  }
  return {rng,gauss,hash,split,school,classes,lunch}

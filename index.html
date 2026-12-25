@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WasteLens: keep the last trays cold until the lunch line needs them</title>
-<meta name="description" content="WasteLens tells a canteen cook when to heat each tray. It holds some back, watches the lunch line and calls the rest at the last safe minute. Tested on 53,266 real school lunches.">
+<title>WasteLens: keep the spare food cold until the lunch line needs it</title>
+<meta name="description" content="WasteLens tells a canteen cook when to heat each tray. It holds some back, watches the lunch line and calls the rest at the last safe minute. Tested on 39,091 real school lunches.">
 <meta name="theme-color" content="#1d5e9e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -26,8 +26,8 @@
    <div class="acts" id="acts"></div>
   </div>
   <div class="scene">
-   <h1>Keep the last trays cold until the lunch line needs them.</h1>
-   <p class="lede">Kitchens heat everything before the doors open, because running out is worse than waste. WasteLens heats what a quiet day needs, watches the line, and calls each extra tray at the last safe minute.</p>
+   <h1>Keep the spare food. Just don't heat it yet.</h1>
+   <p class="lede">A canteen has to order spare meals, because running out is worse than waste. But once a tray is heated, it cannot go back in the fridge. WasteLens tells the cook what to heat first, watches the lunch line, and calls each spare tray at the last safe minute.</p>
    <h2 id="where"></h2>
    <p id="facts"></p>
    <ol class="line" id="line" aria-label="Classes in the lunch line"></ol>
@@ -47,8 +47,9 @@
  <section class="pair">
   <div class="words">
    <h2>Why it waits, and why it calls</h2>
-   <p>Before lunch, nobody knows how many will eat. Each class that comes through narrows the range. A tray goes in only when it is more likely to feed people than to be left over, counting one hungry person as much as ten spare meals.</p>
-   <p>The call comes at the last minute that still leaves time to heat the tray, with spare minutes for a slow oven.</p>
+   <p>Before lunch, nobody knows how many will eat. Each class that comes through narrows the range.</p>
+   <p>A tray goes in when at least one of its ten meals will probably be eaten. One person without lunch counts as much as ten meals left over.</p>
+   <p>The call comes at the last minute that still leaves time to heat the tray, with minutes to spare for a slow oven and a busy cook. It stays on the screen until somebody answers it.</p>
    <p id="read" class="read"></p>
   </div>
   <figure>
@@ -58,22 +59,31 @@
   </figure>
  </section>
 
- <section class="pair month">
+ <section class="pair white" id="year">
   <div class="words">
-   <h2 id="weeks">Six weeks at this school</h2>
+   <h2 id="title-year"></h2>
+   <p id="most"></p>
    <p id="sum"></p>
-   <p class="legend"><span><i class="dot usual"></i>Cook everything first</span><span><i class="dot ours"></i>WasteLens</span></p>
-   <p class="small">Every school day from 8 November to 17 December 2021, except four strike days when most of the city stayed home. Choose a day to watch it.</p>
+   <p class="small" id="span"></p>
+   <p><button data-do="normal">Watch a normal day</button></p>
    <details id="other"><summary>Watch another school or day</summary>
-    <div class="fields"><label>School<select id="pick-school"><option>Loading 116 schools</option></select></label><label>Day<select id="pick-day"></select></label></div>
+    <div class="fields"><label>School<select id="pick-school"><option>Loading the schools</option></select></label><label>Day<select id="pick-day"></select></label></div>
    </details>
   </div>
-  <div id="days" class="days"></div>
+  <figure>
+   <figcaption>Hot meals left over after each lunch</figcaption>
+   <p class="legend"><span><i class="k was"></i>If everything is heated first</span><span><i class="k ours"></i>With WasteLens</span></p>
+   <div id="strip" class="chart strip"></div>
+   <input type="range" id="lunch" class="under" min="0" value="0" aria-label="Choose a lunch">
+   <div class="chosen"><p id="that" aria-live="polite"></p><button data-do="that">Watch this lunch</button></div>
+   <details><summary>Show the numbers</summary><div class="scroll tall" tabindex="0" role="region" aria-label="Every lunch of the year"><table id="lunches"></table></div></details>
+  </figure>
  </section>
 
  <section class="claim">
-  <p class="huge">Replayed on 53,266 real lunches: 27.6% fewer meals left over.</p>
-  <p>The settings were chosen on half of the canteens in Nantes and checked on the other half. For every million people who ate, about 90 more went without a full lunch than if everything had been cooked. <a href="proof.html">See the proof, or run it again yourself</a></p>
+  <p class="huge">On 39,091 real lunches: 28% fewer hot meals left over.</p>
+  <p>The settings were chosen on other schools than the ones in this test. For every million people who ate, 17 more found no meal left than if everything had been heated first. <a href="proof.html">See the proof, or run it again yourself</a></p>
+  <p>The city of Nantes counted about <a href="https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_nombre-convives-jour-cantine-nantes-2011/attachments/rapport_experimentation_gaspillage_alimentaire_v1_pdf">1,350 school meals too many every day</a> in 2018 and 2019, out of 16,000.</p>
  </section>
 </main>
 <footer class="foot">

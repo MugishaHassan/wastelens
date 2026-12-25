@@ -15,12 +15,17 @@ for(let t=0;t<600;t++){
 const K=(o={})=>({meals:379,tray:10,cook:15,oven:3,open:720,close:795,...o}),C=[274,336,355,346,343,358,357,347]
 assert.deepEqual(Live.plan(K(),[]),{first:379,cold:0});assert.equal(Live.plan(K({cook:70}),C).cold,0);assert.equal(Live.plan(K({meals:270}),C).cold,0);assert.deepEqual(Live.plan(K(),C),{first:289,cold:9})
 assert.deepEqual(Live.recent([1,2,3,4].map(i=>({date:'2026-01-0'+i,n:100})),'2026-01-09'),[]);checks+=5
+// A strike day is not a quiet day: it is left out, and an older lunch takes its place.
+{const day=i=>({date:new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10),n:i===70?5:200+i});const log=Array.from({length:12},(_,i)=>day(i*7)),r=Live.recent(log,'2026-04-02');assert.equal(r.length,8);assert(r.every(x=>x.n>=200));assert.equal(r[0].n,200+21);checks+=3}
+// A bigger order raises what is expected. A smaller one, or a change of a few meals, does not.
+{const past=C.map(n=>({n,meals:379}));assert.deepEqual(Live.expect(past,379),C);assert.deepEqual(Live.expect(past,300),C);assert.deepEqual(Live.expect(past,395),C);assert(Live.expect(past,500)[0]===Math.round(274*500/379/1.05));assert(Live.plan(K({meals:460,oven:9}),Live.expect(past,460)).cold<Live.plan(K({meals:460,oven:9}),C).cold,'a big order holds less back')
+ const typed=C.map(n=>({n}));assert.deepEqual(Live.expect(typed,379),C);assert(Live.expect(typed,600)[0]>C[0],'without old orders, a very big one still counts');checks+=7}
 // 4. Random lunches: every meal and person is accounted for, and the oven is never overfilled.
 let lunches=0
 for(let t=0;t<3000;t++){
  const k={meals:pick(5,500),tray:pick(1,30),cook:pick(3,40),oven:pick(1,8),open:720,close:720+pick(40,140)},n=pick(1,520),G=pick(1,20),sizes=Line.split(Array.from({length:G},()=>r()<.1?0:.5+r()).map((x,i,a)=>a.some(y=>y>0)?x:1),n),counts=Array.from({length:pick(0,8)},()=>pick(20,500))
  for(const rule of ['live','all','low','best']){
-  const s=Line.lunch(k,counts.length<5?[]:counts,sizes,{rule,shares:sizes.map(()=>1),slow:pick(0,5),rush:t%3?0:.5,seed:t});let max=0
+  const s=Line.lunch(k,counts.length<5?[]:counts,sizes,{rule,shares:sizes.map(()=>1),slow:pick(0,5),rush:t%3?0:.5,answer:pick(0,6),count:t%5?'all':'none',miss:t%7?0:.1,tap:pick(0,6),stop:t%4?null:[pick(0,60),pick(1,15)],seed:t});let max=0
   while(!s.over){s.step();max=Math.max(max,s.ovens.filter(o=>o.end>s.now).length)}
   const e=s.result();assert(max<=k.oven,'oven overfilled');assert.equal(e.heated-e.left+e.short,n,'people fed + people short = people');assert.equal(e.heated,k.meals-e.cold*k.tray);assert(e.left>=0&&e.short>=0&&e.cold>=0);assert(s.calls.every(c=>c<=k.close-k.cook),'no tray starts too late')
   if(rule==='all'){assert.equal(e.left,Math.max(0,k.meals-n));assert.equal(e.short,Math.max(0,n-k.meals))}

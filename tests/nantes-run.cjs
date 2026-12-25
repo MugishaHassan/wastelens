@@ -1,19 +1,38 @@
 'use strict'
 // Replays the real lunches with the shipped rule, on every processor core.
-//   node tests/nantes-run.cjs [new|seen|all] [tray,minutes,oven,serving] [options as JSON]   prints totals by school year
+//   node tests/nantes-run.cjs [new|seen|all] [tray,minutes,oven,serving,spare] [options as JSON]   prints totals by school year
 //   node tests/nantes-run.cjs check    runs the main test again and compares it with data/results.js
-//   node tests/nantes-run.cjs write [name...]   works out data/results.js again (all cases take about 90 seconds)
+//   node tests/nantes-run.cjs same     plays every lunch through the code of My kitchen and compares each call with the replay
+//   node tests/nantes-run.cjs year "ANATOLE DE MONZIE|E" 2021 2021-11-23   makes data/replay.js: one school year, and the lunch that opens first
+//   node tests/nantes-run.cjs write [name...]   works out data/results.js again (all cases take a few minutes)
 const {fork}=require('child_process'),path=require('path'),os=require('os'),fs=require('fs')
 const Trial=require('../trial.js'),data=require('../data/nantes.js')
-const sum=(a,b)=>{for(const k in b)if(typeof b[k]==='object')sum(a[k]??={},b[k]);else a[k]=(a[k]||0)+b[k];return a}
-const args=process.argv.slice(2),MAIN='10,15,3,75',FILE=path.join(__dirname,'../data/results.js')
-const CASES=[['main',MAIN,{}],['rush',MAIN,{rush:.5}],['oven10','10,15,10,75',{}],['oven10rush','10,15,10,75',{rush:.5}],['slow30','10,30,6,120',{}],['slow45','10,45,10,120',{}],['big20','20,30,3,90',{}],
- ['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['uneven',MAIN,{noise:.24}],['late3',MAIN,{slow:3}],['late6',MAIN,{slow:6}]]
+const sum=(a,b)=>{for(const k in b)if(b[k]&&typeof b[k]==='object')sum(a[k]??={},b[k]);else if(typeof b[k]==='number')a[k]=(a[k]||0)+b[k];else if(b[k])a[k]??=b[k];return a}
+const args=process.argv.slice(2),MAIN='10,15,6,75',FILE=path.join(__dirname,'../data/results.js')
+const CASES=[['main',MAIN,{}],['steady',MAIN,{rush:0}],['oven3','10,15,3,75',{}],['oven10','10,15,10,75',{}],['oven10steady','10,15,10,75',{rush:0}],['slow30','10,30,6,120',{}],['slow45','10,45,10,120',{}],['big20','20,30,6,90',{}],['busiest',MAIN,{order:'busiest'}],
+ ['taps',MAIN,{count:'none'}],['answer5',MAIN,{answer:5}],['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['uneven',MAIN,{noise:.24}],['taplate',MAIN,{tap:5}],['miss',MAIN,{miss:.05}],['last',MAIN,{last:2}],['late3',MAIN,{slow:3}],['late5',MAIN,{slow:5}],['stop',MAIN,{stop:[40,10]}],['stopspare',MAIN+',13',{stop:[40,10]}]]
 if(process.send&&args[3]){
- const [half,kit,opt,part]=args,[tray,cook,oven,minutes]=kit.split(',').map(Number),[i,of]=part.split('/').map(Number),o=JSON.parse(opt),out={}
- Trial.lunches(data).filter(x=>half==='all'||x.half===half).filter((x,j)=>j%(o.stride||1)===0).forEach((x,j)=>{if(j%of===i)Trial.add(out[(x.strike?'strike ':'')+x.year]??=Trial.blank(),x,{tray,cook,oven,minutes},o)})
+ const [half,kit,opt,part]=args,[tray,cook,oven,minutes,spare]=kit.split(',').map(Number),[i,of]=part.split('/').map(Number),o=JSON.parse(opt),out={}
+ if(o.same){let calls=0,differ=0,first=null;Trial.lunches(data).filter(x=>x.half===half&&!x.strike).forEach((x,j)=>{if(j%of!==i||j%(o.stride||1))return;const [a,b]=same(x,{tray,cook,oven,minutes,spare},o);calls+=a.length;if(a.join()!==b.join()){differ++;first??=x.name+' '+x.date+' replay '+a+' kitchen '+b}});process.send({all:{calls,differ,first}});return}
+ Trial.lunches(data).filter(x=>half==='all'||x.half===half).filter((x,j)=>j%(o.stride||1)===0).forEach((x,j)=>{if(j%of===i)Trial.add(out[(x.strike?'strike ':'')+x.year]??=Trial.blank(),x,{tray,cook,oven,minutes,spare},o)})
  process.send(out)
 }else main()
+// The same lunch twice: the replay, and the code behind My kitchen with someone tapping. Returns both lists of minutes when a tray went in.
+function same(x,kitchen,o){
+ const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,open:k.open,cold:r.held,checked:k.open,events:[]}
+ const set={...k,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))},back=(days,r)=>({date:new Date(Date.parse(x.date+'T12:00:00Z')-days*864e5).toISOString().slice(0,10),...r})
+ // My kitchen gets the lunches as they were, strikes included, and has to leave those out itself.
+ // Fewer than five on this weekday: the city's record also holds other weekdays, which My kitchen then leaves out.
+ const rows=x.rows.slice(Math.max(0,x.upto-30),x.upto),log=[...rows.length<5?[1,2,3,4,5].map(i=>back(300+7*i,{n:1})):[],...rows.map((r,i)=>back((rows.length-i)*7,r))];const into=[],answer=o.answer??Trial.USUAL.answer
+ line.sizes.forEach((n,i)=>{if(!n)day.events.push({t:k.open-1,k:'away',i})})
+ while(!r.over){
+  const was=r.done;r.step();const now=r.now
+  into.forEach((t,i)=>{if(now===t+k.cook+(o.slow||0)&&now<=k.close)day.events.push({t:now,k:'out',i})})
+  for(let i=was;i<r.done;i++)if(line.sizes[i])day.events.push({t:now,k:'ate',i,n:o.count==='none'?null:line.sizes[i]})
+  for(;;){const c=Kitchen.due(set,log,day,now);day.checked=now;if(c)day.events.push(c);const m=Kitchen.model(set,log,day,now);if(!m.up||!m.call.n||now<m.up.t+answer)break;day.events.push({t:now,k:'in',n:m.call.n});for(let i=0;i<m.call.n;i++)into.push(now)}
+ }
+ return [r.calls,into]
+}
 function replay(half,kit,opt){
  const of=Math.max(1,Math.min(8,os.cpus().length-1)),total={}
  return Promise.all(Array.from({length:of},(_,i)=>new Promise((ok,no)=>fork(__filename,[half,kit,JSON.stringify(opt),i+'/'+of]).on('message',m=>sum(total,m)).on('exit',c=>c?no(Error('a part stopped')):ok())))).then(()=>{
@@ -24,6 +43,14 @@ function replay(half,kit,opt){
  })
 }
 async function main(){
+ if(args[0]==='same'){
+  const t=(await replay('new',MAIN,{same:1,...JSON.parse(args[1]||'{}')})).years.all;console.log(t.differ?'DIFFERENT on '+t.differ+' lunches, first: '+t.first:'same ok: My kitchen put in the same '+t.calls.toLocaleString('en')+' trays at the same minutes as the replay')
+  return process.exitCode=t.differ?1:0
+ }
+ if(args[0]==='year'){
+  const lunches=Trial.lunches(data).filter(x=>x.name===args[1]&&x.year===+args[2]&&!x.strike).map(({name,date,meals,n,past,usual})=>({name,date,meals,n,usual,past}))
+  return fs.writeFileSync(path.join(__dirname,'../data/replay.js'),'// One school year at one canteen, taken out of nantes.js so that the first page opens fast.\nconst REPLAY='+JSON.stringify({name:args[1],first:args[3],lunches})+'\n')
+ }
  if(args[0]==='check'){
   const was=require(FILE).main,now=await replay('new',MAIN,{});require('assert').deepEqual(now.every,was.every);require('assert').deepEqual(now.years,was.years)
   return console.log('nantes ok:',now.every.lunches.toLocaleString('en'),'lunches,',(100*(1-now.every.live.left/now.every.all.left)).toFixed(1)+'% fewer meals left over,',now.every.live.short-now.every.all.short,'more people short of',now.every.eaten.toLocaleString('en'))
@@ -33,6 +60,6 @@ async function main(){
   return fs.writeFileSync(FILE,'// Written by: node tests/nantes-run.cjs write\nconst RESULTS='+JSON.stringify(out)+'\nif(typeof module!=="undefined")module.exports=RESULTS\n')
  }
  const [half='new',kit=MAIN,opt='{}']=args,r=await replay(half,kit,JSON.parse(opt)),f=x=>Math.round(x).toLocaleString('en')
- const row=(name,t)=>console.log(name.padEnd(8),f(t.lunches).padStart(8),'lunches',f(t.meals).padStart(11),'meals | left: all',f(t.all.left).padStart(9),'live',f(t.live.left).padStart(8),(-100*(1-t.live.left/t.all.left)).toFixed(1)+'%','low',f(t.low.left),'best',f(t.best.left),'| extra short: live',f(t.live.short-t.all.short),(100*(t.live.short-t.all.short)/t.eaten).toFixed(3)+'%','low',f(t.low.short-t.all.short),(100*(t.low.short-t.all.short)/t.eaten).toFixed(2)+'%','| held',(t.live.held/t.lunches).toFixed(1),'heated',(t.live.calls/t.lunches).toFixed(1),'| waited',(100*t.live.waits/t.eaten).toFixed(2)+'%',(t.live.waitMin/(t.live.waits||1)).toFixed(1)+' min')
+ const row=(name,t)=>console.log(name.padEnd(8),f(t.lunches).padStart(8),'lunches',f(t.meals).padStart(11),'meals | left: all',f(t.all.left).padStart(9),'live',f(t.live.left).padStart(8),(-100*(1-t.live.left/t.all.left)).toFixed(1)+'%','low',f(t.low.left),'best',f(t.best.left),'| extra short: live',f(t.live.short-t.all.short),(100*(t.live.short-t.all.short)/t.eaten).toFixed(3)+'%','low',f(t.low.short-t.all.short),(100*(t.low.short-t.all.short)/t.eaten).toFixed(2)+'%','| held',(t.live.held/t.lunches).toFixed(1),'heated',(t.live.calls/t.lunches).toFixed(1),'| waited',(100*t.live.waits/t.eaten).toFixed(2)+'%',(t.live.waitMin/(t.live.waits||1)).toFixed(1)+' min | calls',(t.live.rings/t.lunches).toFixed(2),'kept',(100*t.live.kept/t.lunches).toFixed(0)+'%')
  for(const y in r.years)row(y+'-'+(+y+1)%100,r.years[y]);row(half.toUpperCase(),r.every);if(r.strikes.lunches)row('strikes',r.strikes)
 }
