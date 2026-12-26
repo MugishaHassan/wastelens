@@ -38,6 +38,7 @@ const Kitchen = (() => {
     // hotBy: trays that can be hot by a minute if the first load goes in at another one.
     return {
       past,
+      lately: KL.lately(full(log), day.date),
       here: p.here,
       ...r,
       start: trays => k.open - Math.ceil(trays / k.oven) * k.cook,
@@ -348,6 +349,19 @@ const Kitchen = (() => {
 
   // A number that is far above the usual one may be a slip of the finger.
   const odd = (n, usual) => n > 3 * usual && n > usual + 20;
+  // So may a number of people that is far below it, unless it was a strike or a trip.
+  const far = (n, usual) => odd(n, usual) || n < KL.RULE.strange * usual;
+
+  // The past lunches after one number of people was corrected. The hot meals left over change with it, and what the taps said that day
+  // no longer counts.
+  function correct(log, date, n) {
+    return log.map(r => {
+      if (r.date !== date)
+        return r;
+      const { tapped, missed, ...rest } = r;
+      return { ...rest, n, ...r.left == null ? {} : { left: Math.max(0, r.left + r.n - n) } };
+    });
+  }
 
   return {
     FORGOT,
@@ -362,6 +376,8 @@ const Kitchen = (() => {
     alone,
     present,
     odd,
+    far,
+    correct,
     learned,
     progress,
     model,

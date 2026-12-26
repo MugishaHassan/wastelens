@@ -59,7 +59,7 @@ async function main(){
   return console.log('nantes ok:',now.every.lunches.toLocaleString('en'),'lunches,',(100*(1-now.every.live.left/now.every.all.left)).toFixed(1)+'% fewer meals left over,',now.every.live.short-now.every.all.short,'more people short of',now.every.eaten.toLocaleString('en'))
  }
  if(args[0]==='write'){
-  const out=fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:['low','live','recount','few','card']});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
+  const out=fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:['low','live','recount','few','card',...name==='present'?['back','once']:[]]});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
    // The strictest test: no class is ever away, and without the two Covid school years.
    if(name==='present'){const t={};for(const y in r.years)if(y!=='2020'&&y!=='2021')sum(t,r.years[y]);if(ONLY){if(out.strict)renew(out.strict,{every:t},ONLY)}else out.strict={every:t}}
    console.log(name)}

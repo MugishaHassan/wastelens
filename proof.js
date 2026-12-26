@@ -28,6 +28,8 @@
     all: 'Heat everything first',
     low: 'By eye, nothing in reserve',
     eye: 'By eye, two trays in reserve',
+    back: 'Two trays cold every day, heated when the counter runs low',
+    once: 'Decided once, before lunch, with one tray to spare',
     recount: 'A sum with a pencil after each class, every day',
     few: 'The same sum, only on the days WasteLens picks',
     card: 'WasteLens on paper',
@@ -38,7 +40,7 @@
   const days = t => 'days' in t ? percent(t.days, main.lunches).toFixed(0) + '%' : 'none';
   const wayLine = k => `<tr${k === 'live' || k === 'card' ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
     <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
-  $('#ways').innerHTML = `<caption>The main test, eight ways. All of them start with the same guess from past lunches.</caption>
+  $('#ways').innerHTML = `<caption>The main test, ten ways. All of them start with the same guess from past lunches.</caption>
     <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
     <tbody>${Object.keys(WAYS).map(wayLine).join('')}</tbody>`;
 

@@ -145,7 +145,7 @@
       // One small figure for each person who waits. A long line is cut: the number says the rest.
       $('.folk', b).style.setProperty('--n', Math.min(10, f.queue));
       const there = f.over && f.queue && Math.ceil(x.meals / K.tray) > f.ready + f.oven.length;
-      $('small', row).textContent = there ? `${num(f.queue)} still waiting. Their food is there, but cold.` : '';
+      $('small', row).textContent = there ? `${num(f.queue)} still waiting. Their food is there, but cold.${n === 'low' && !mine && $('#others').textContent.startsWith(' In ') ? ` This happened in ${REPLAY.others.low} of ${num(REPLAY.others.times)} tries.` : ''}` : '';
     });
   }
 
@@ -474,11 +474,12 @@
     const calm = rows.filter(r => !r.held).length;
     const cold = total('live', 'cold');
     const extra = w => total(w, 'short') - total('all', 'short');
+    const eye = i => rows.reduce((a, r) => a + r.d.is[i], 0); // by eye, with two trays in reserve
     const without = w => extra(w) ? many(extra(w), 'more person', 'more people') + ' went without' : 'nobody else went without';
     $('#title-year').textContent = `One school year, ${rows.length} lunches`;
     $('#most').textContent = `On ${calm} of these days WasteLens said before lunch: heat everything, nobody has to tap. On the other ${rows.length - calm} the cook tapped the classes. On ${n} of those, trays stayed cold: ${num(cold)} in all.`;
     $('#sum').textContent = `So ${num(total('live', 'left'))} hot meals were left over in the year, not ${num(total('all', 'left'))}, and ${without('live')}.`;
-    $('#rivals').textContent = `Heating more when the food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. `
+    $('#rivals').textContent = `Heating more when the food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. With two trays in reserve it left ${num(eye(12))}, and ${num(eye(13) - total('all', 'short'))} children got none. `
       + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}, but somebody has to do it nearly every day.`;
     $('#span').textContent = `${Stage.school(REPLAY.name)}: every lunch from ${plainDay(rows[0].d.date)} to ${plainDay(rows.at(-1).d.date)}, except days when most of the city stayed home.`;
     $('#lunch').max = rows.length - 1;

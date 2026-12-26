@@ -56,6 +56,9 @@ const Line = (() => {
   //              and heat for that number and one spare tray
   //   'few'      the same pencil, but only on the days that WasteLens picks before lunch
   //   'card'     the paper card of WasteLens
+  //   'once'     nobody looks at the line: before lunch, heat for the busiest recent lunch, less the classes that are away, and
+  //              o.extra spare trays
+  //   'back'     every day o.back trays stay cold, and they go in when the counter runs low. Some French canteens cook like this.
   //   'best'     somebody who knows the total
   //   'hand'     a person who plays, with o.hold trays held back
   // o.stop: [a, b], the oven stops a minutes after the doors open, for b minutes, and every tray in it is that much later.
@@ -69,6 +72,7 @@ const Line = (() => {
   function lunch(k, counts, sizes, o = {}) {
     const { rule = 'live', shares = null, told = 'before', rush = 0, seed = 1, vary } = o;
     const { slow = 0, stop = null, dead = null, answer = 2, tap = 0 } = o;
+    const { extra = 1, back = 2 } = o;
     const { count = 'all', miss = 0, learned = false, add = 0, morning = false } = o;
     const G = sizes.length;
     const slot = (k.close - k.open - 4) / G;
@@ -99,9 +103,14 @@ const Line = (() => {
       : rule === 'hand'
         ? { first: k.meals - o.hold * k.tray, cold: o.hold }
         // Without WasteLens nobody says on which days the line needs no watching.
-        : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0, ['live', 'card', 'few'].includes(rule) ? undefined : 1);
+        : rule === 'back' && counts.length ? { first: k.meals - Math.min(back, Math.floor(k.meals / k.tray)) * k.tray, cold: Math.min(back, Math.floor(k.meals / k.tray)) }
+        : rule === 'once' && counts.length ? beforehand() : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0, ['live', 'card', 'few'].includes(rule) ? undefined : 1);
     function byHand() {
       const cold = Math.max(0, Math.floor((k.meals - Math.min(...counts)) / k.tray));
+      return { first: k.meals - cold * k.tray, cold };
+    }
+    function beforehand() {
+      const cold = Math.max(0, Math.floor((k.meals - Math.max(...counts) * here0) / k.tray) - extra);
       return { first: k.meals - cold * k.tray, cold };
     }
     const by = rng(seed + 5);
@@ -212,9 +221,9 @@ const Line = (() => {
     }
     function decide() {
       const inTime = s.now + k.cook <= k.close - 1;
-      if (rule === 'low' || rule === 'eye') {
+      if (rule === 'low' || rule === 'eye' || rule === 'back') {
         const have = s.stock + inOven() * k.tray - s.queue.length, pace = s.came / Math.max(1, s.now - k.open);
-        return s.now > k.open + 4 && inTime && have <= pace * (k.cook + 1) + (rule === 'eye' ? 2 * k.tray : 0);
+        return s.now > k.open + 4 && inTime && have <= pace * (k.cook + 1) + (rule === 'low' ? 0 : (o.reserve ?? 2) * k.tray);
       }
       if (rule === 'recount' || rule === 'few') {
         let been = 0, seen = 0, due = 0, all = 0;

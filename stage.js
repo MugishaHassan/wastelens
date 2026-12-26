@@ -41,18 +41,23 @@ const Stage = (() => {
     const more = past.length && Math.min(...StageLive.expect(past, k.meals)) > low;
     const gone = away ? ` ${many(away, ...group)} ${away === 1 ? 'is' : 'are'} away today.` : '';
     const fed = `Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more ? ', and more meals are ordered today' : ''}.${gone}`;
+    // The last lunches on any day count too. Without this, the plan would look too low for the numbers beside it.
+    const calm = (p.lately || []).filter(x => x <= -.15).length;
+    const lull = calm ? ` ${calm === 1 ? 'One of your last lunches was' : 'Your last lunches were'} quieter than usual, and today may be too.` : '';
     if (p.cold)
       return {
+        fed,
         tone: 'cold',
         title: ready ? `${many(hot, 'tray')} hot. Keep ${num(p.cold)} cold.` : `Heat ${many(hot, 'tray')}. Keep ${num(p.cold)} cold.`,
-        why: `${fed} So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
+        why: `${fed}${lull} So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
       };
     const why = {
       new: 'WasteLens holds nothing back until it knows 5 past lunches.',
       slow: 'A tray takes too long to heat once this lunch has started.',
       big: 'There are too few trays to hold one back.',
     };
-    return { tone: 'hot', title: ready ? `All ${many(hot, 'tray')} are hot` : `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray may be needed'
+    const all = hot === 1 ? ['The tray is hot', 'Heat the tray'] : [`All ${many(hot, 'tray')} are hot`, `Heat all ${many(hot, 'tray')}`];
+    return { fed: past.length ? fed : '', tone: 'hot', title: all[ready ? 0 : 1], why: why[p.why] ?? fed + ' So every tray may be needed'
       + (p.tight ? ', and that may not be enough. Get your backup meals ready.' : '. Nobody has to tap during lunch.') };
   }
 

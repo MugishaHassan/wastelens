@@ -4,7 +4,7 @@ Keep the spare food. Just don't heat it yet. WasteLens tells a canteen cook whic
 
 **Try it:** https://mugishahassan.github.io/wastelens/
 
-A cook who is afraid of running out heats everything. But heating is the moment a spare meal is lost: French food rules say that a chilled dish must be [eaten on the day it is first reheated](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483), while one that was never opened and stayed below 3 °C [can be served the next day](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402).
+A cook who is afraid of running out heats everything. But heating is the moment a spare meal is lost: French food rules say that a chilled dish must be [eaten on the day it is first reheated](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483), while one that was never opened and stayed below 3 °C [can be served the next day](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402), until its use-by date.
 
 On most days every tray may be needed, and WasteLens says so before lunch: nobody has to tap. On a quiet day it heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
 
@@ -23,6 +23,8 @@ The city of Nantes in France publishes how many meals each school canteen ordere
 | Heat everything first | 388,232 | none | none |
 | By eye: heat more when nothing is left in reserve | 209,470 | 44,638 | none |
 | By eye: heat more when only two trays are left | 304,364 | 4,722 | none |
+| Two trays stay cold every day, and go in when the counter runs low | 341,958 | 2,456 | none |
+| Decide once, before lunch, with one tray to spare | 348,285 | 73 | none |
 | A sum with a pencil after each class, every day | 293,941 | 89 | 92% |
 | The same sum, only on the days WasteLens picks | 315,426 | 34 | 18% |
 | WasteLens on paper | 313,719 | 7 | 18% |
@@ -31,6 +33,8 @@ The city of Nantes in France publishes how many meals each school canteen ordere
 WasteLens left 19.9% fewer hot meals over. In the strictest test, without the two Covid school years and with no class ever away, it was 7.6%. On 82% of the days the cook had nothing to tap. The saving comes from the quiet days: on 7% of the lunches some trays stayed cold to the end, about 28 meals each time.
 
 The risk is 8 more people without a meal, among 6,807,978 who ate, when every class is counted and nothing breaks. In harder tests, where meals go uncounted, the oven stops or class sizes jump, it was 31 to 409. When the last class was twice its usual size and nobody knew, it was 7,232.
+
+**Two trays every day** is what some French canteens do, for example in [Couëron](https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/). **Deciding once before lunch** cut 1% in the strictest test, and WasteLens 8%, so watching the line does most of the work.
 
 **What the pencil shows.** Used every day it saves more food than the phone, and it is safer when the oven stops (89 more people without a meal, against 358). It costs a sum after every class on 92% of the days. WasteLens says in the morning which days are worth it, rings at the last safe minute, and learns how many meals nobody counted.
 

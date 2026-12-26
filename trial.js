@@ -123,9 +123,11 @@ const Trial = (() => {
     recount: { left: 0, short: 0, days: 0 },
     few: { left: 0, short: 0, days: 0 },
     card: { left: 0, short: 0, days: 0 },
+    once: { left: 0, short: 0 },
+    back: { left: 0, short: 0 },
   });
 
-  function add(t, x, kitchen, o, rules = ['low', 'eye', 'live', 'recount', 'few', 'card', 'best']) {
+  function add(t, x, kitchen, o, rules = ['low', 'eye', 'back', 'once', 'live', 'recount', 'few', 'card', 'best']) {
     // No bookings: cook for the busiest recent lunch.
     if (o.order === 'busiest')
       x = { ...x, meals: Math.max(...x.past.map(r => r.n)), past: x.past.map(r => ({ n: r.n })) };
