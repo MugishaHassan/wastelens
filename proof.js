@@ -30,17 +30,19 @@
     eye: 'By eye, two trays in reserve',
     back: 'Two trays cold every day, heated when the counter runs low',
     once: 'Decided once, before lunch, with one tray to spare',
-    recount: 'A sum with a pencil after each class, every day',
+    recount: 'A sum with a pencil after each class, one tray to spare',
     few: 'The same sum, only on the days WasteLens picks',
+    careful: 'The sum with two trays to spare',
     card: 'WasteLens on paper',
     live: 'WasteLens on a phone',
+    every: 'WasteLens on a phone, if the cook counts every day',
     best: 'If the cook knew the number',
   };
   // On how many of the days somebody has to count the people.
   const days = t => 'days' in t ? percent(t.days, main.lunches).toFixed(0) + '%' : 'none';
-  const wayLine = k => `<tr${k === 'live' || k === 'card' ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
+  const wayLine = k => `<tr${['live', 'card', 'every'].includes(k) ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
     <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
-  $('#ways').innerHTML = `<caption>The main test, ten ways. All of them start with the same guess from past lunches.</caption>
+  $('#ways').innerHTML = `<caption>The main test, twelve ways. All of them start with the same guess from past lunches.</caption>
     <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
     <tbody>${Object.keys(WAYS).map(wayLine).join('')}</tbody>`;
 
@@ -137,7 +139,7 @@
       text = `Heating everything first left ${num(t.all.left)} meals over. WasteLens left ${num(t.live.left)}, ${fewer(t).toFixed(1)}% fewer,`
         + ` and ${num(extra(t, 'live'))} more people of ${num(t.eaten)} found no meal.`
         + ` The cook had to tap on ${percent(t.live.days, t.lunches).toFixed(0)}% of the days.`
-        + ` With a pencil it was ${num(t.recount.left)} meals, ${num(extra(t, 'recount'))} people and ${percent(t.recount.days, t.lunches).toFixed(0)}% of the days.`;
+        + ` With a pencil, and one tray to spare, it was ${num(t.recount.left)} meals, ${num(extra(t, 'recount'))} people and ${percent(t.recount.days, t.lunches).toFixed(0)}% of the days.`;
     if (done && standard()) {
       const same = t.lunches === main.lunches && ['live', 'recount'].every(r => t[r].left === main[r].left && t[r].short === main[r].short);
       text += same ? ' This matches the published result exactly.' : ' This does not match the published result. Please report it.';

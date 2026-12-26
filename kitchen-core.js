@@ -33,7 +33,8 @@ const Kitchen = (() => {
     const p = KL.progress(progress(set, day.events));
     const past = KL.recent(log, day.date);
     const k = hours(set, day);
-    const r = KL.plan(k, counts(log, day), p.here);
+    // set.daily: the cook wants to count at every lunch, not only when it looks quiet.
+    const r = KL.plan(k, counts(log, day), p.here, set.daily ? 1 : undefined);
     // When the first load must go in, so that every tray heated before lunch is hot when the doors open.
     // hotBy: trays that can be hot by a minute if the first load goes in at another one.
     return {
@@ -308,27 +309,6 @@ const Kitchen = (() => {
     return { groups };
   }
 
-  // How many came, as people type it: "212, 205, 221", "212 205 221", "1,050, 1,020, 990". Returns null when it can be read in two ways.
-  function readCounts(text) {
-    const out = [];
-    let joined = false;
-    text = text.trim();
-    for (const t of text.split(/[\s;]+/).map(t => t.replace(/,$/, '')).filter(Boolean)) {
-      const whole = +t.replaceAll(',', '');
-      if (t !== text && /^\d{1,3}(,\d{3})+$/.test(t) && whole <= 5000) {
-        out.push(whole);
-        continue;
-      }
-      const n = t.split(',').filter(Boolean).map(Number);
-      if (n.length > 1)
-        joined = true;
-      out.push(...n);
-    }
-    if (!out.every(x => Number.isInteger(x) && x > 0))
-      return null;
-    return joined && Math.min(...out) < Math.max(...out) / 20 ? null : out;
-  }
-
   // What became of the meals that were never heated, over all saved lunches.
   const FATES = { later: 'served another day', given: 'given away', thrown: 'thrown away' };
   function fates(log) {
@@ -388,7 +368,6 @@ const Kitchen = (() => {
     move,
     backdate,
     readGroups,
-    readCounts,
     fates,
     csv,
   };

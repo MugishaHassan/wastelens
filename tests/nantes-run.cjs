@@ -23,8 +23,8 @@ if(process.send&&args[3]){
 }else main()
 // The same lunch twice: the replay, and the code behind My kitchen with someone tapping. Returns both lists of minutes when a tray went in.
 function same(x,kitchen,o){
- const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,open:k.open,cold:r.held,checked:k.open,events:[]}
- const set={...k,swing:Live.RULE.vary,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))}
+ const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,o.daily?'every':'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,open:k.open,cold:r.held,checked:k.open,events:[]}
+ const set={...k,daily:!!o.daily,swing:Live.RULE.vary,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))}
  // My kitchen gets the lunches as they were, strikes included, and has to leave those out itself.
  const log=x.all.slice(0,x.upto).map(r=>({date:Trial.iso(r.d),n:r.n,meals:r.meals,tapped:r.n,missed:0}));const into=[],answer=o.answer??Trial.USUAL.answer
  line.sizes.forEach((n,i)=>{if(!n)day.events.push({t:k.open-1,k:'away',i})})
@@ -59,7 +59,7 @@ async function main(){
   return console.log('nantes ok:',now.every.lunches.toLocaleString('en'),'lunches,',(100*(1-now.every.live.left/now.every.all.left)).toFixed(1)+'% fewer meals left over,',now.every.live.short-now.every.all.short,'more people short of',now.every.eaten.toLocaleString('en'))
  }
  if(args[0]==='write'){
-  const out=fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:['low','live','recount','few','card',...name==='present'?['back','once']:[]]});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
+  const out=fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:['low','live','recount','few','card',...name==='present'?['back','once']:[],...['present','miss','missknown','stop'].includes(name)?['every','careful']:[]]});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
    // The strictest test: no class is ever away, and without the two Covid school years.
    if(name==='present'){const t={};for(const y in r.years)if(y!=='2020'&&y!=='2021')sum(t,r.years[y]);if(ONLY){if(out.strict)renew(out.strict,{every:t},ONLY)}else out.strict={every:t}}
    console.log(name)}

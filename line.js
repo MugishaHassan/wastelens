@@ -48,13 +48,15 @@ const Line = (() => {
   }
 
   // o.rule, how the kitchen decides:
-  //   'live'     WasteLens
+  //   'live'     WasteLens, which leaves the cook alone on most days
+  //   'every'    WasteLens for a cook who counts at every lunch
   //   'all'      heat everything first
   //   'low'      heat more when it looks low
   //   'eye'      the same, but always with two trays in reserve
   //   'recount'  a pencil: after each class, divide the people so far by the share of the classes that has eaten,
   //              and heat for that number and one spare tray
-  //   'few'      the same pencil, but only on the days that WasteLens picks before lunch
+  //   'careful'  the same pencil with two spare trays
+  //   'few'      the pencil with one spare tray, but only on the days that WasteLens picks before lunch
   //   'card'     the paper card of WasteLens
   //   'once'     nobody looks at the line: before lunch, heat for the busiest recent lunch, less the classes that are away, and
   //              o.extra spare trays
@@ -70,7 +72,8 @@ const Line = (() => {
   // o.add: what the cook with the pencil adds by hand for meals that nobody counts.
   // o.morning: the pencil has a plan of its own, enough trays for the lowest of the recent lunches.
   function lunch(k, counts, sizes, o = {}) {
-    const { rule = 'live', shares = null, told = 'before', rush = 0, seed = 1, vary } = o;
+    const daily = o.rule === 'every', rule = daily ? 'live' : o.rule ?? 'live';
+    const { shares = null, told = 'before', rush = 0, seed = 1, vary } = o;
     const { slow = 0, stop = null, dead = null, answer = 2, tap = 0 } = o;
     const { extra = 1, back = 2 } = o;
     const { count = 'all', miss = 0, learned = false, add = 0, morning = false } = o;
@@ -104,7 +107,7 @@ const Line = (() => {
         ? { first: k.meals - o.hold * k.tray, cold: o.hold }
         // Without WasteLens nobody says on which days the line needs no watching.
         : rule === 'back' && counts.length ? { first: k.meals - Math.min(back, Math.floor(k.meals / k.tray)) * k.tray, cold: Math.min(back, Math.floor(k.meals / k.tray)) }
-        : rule === 'once' && counts.length ? beforehand() : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0, ['live', 'card', 'few'].includes(rule) ? undefined : 1);
+        : rule === 'once' && counts.length ? beforehand() : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0, daily || !['live', 'card', 'few'].includes(rule) ? 1 : undefined);
     function byHand() {
       const cold = Math.max(0, Math.floor((k.meals - Math.min(...counts)) / k.tray));
       return { first: k.meals - cold * k.tray, cold };
@@ -225,7 +228,7 @@ const Line = (() => {
         const have = s.stock + inOven() * k.tray - s.queue.length, pace = s.came / Math.max(1, s.now - k.open);
         return s.now > k.open + 4 && inTime && have <= pace * (k.cook + 1) + (rule === 'low' ? 0 : (o.reserve ?? 2) * k.tray);
       }
-      if (rule === 'recount' || rule === 'few') {
+      if (rule === 'recount' || rule === 'few' || rule === 'careful') {
         let been = 0, seen = 0, due = 0, all = 0;
         for (const c of taps()) {
           all += c.size;
@@ -238,7 +241,7 @@ const Line = (() => {
           }
         }
         const total = been ? seen * (1 + add) / been * due : LineLive.middle(counts) * due / all;
-        return counts.length > 0 && s.done > 0 && inTime && total + k.tray > s.cooked;
+        return counts.length > 0 && s.done > 0 && inTime && total + (rule === 'careful' ? 2 : 1) * k.tray > s.cooked;
       }
       if (rule === 'card') {
         // The last group on the card that has eaten, and everybody so far.

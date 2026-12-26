@@ -785,18 +785,42 @@
 
   // ---- Setting up ----
 
+  const groupRow = (g, i) => `<li><input type="text" name="gname" value="${esc(g.name)}" aria-label="Name of group ${i + 1}">
+    <input type="number" name="gsize" min="1" max="2000" value="${g.size}" inputmode="numeric" aria-label="Usual number in group ${i + 1}"><button type="button" data-do="ungroup" aria-label="Remove group ${i + 1}">Remove</button></li>`;
+  // The list as it stands in the form, or as it should be.
+  function groupRows(groups) {
+    const box = $('#rows'), many = $('#form').elements.many;
+    if (groups) box.innerHTML = groups.map(groupRow).join('');
+    if (groups && many) many.value = groups.length;
+    return [...box.children].map(li => ({ name: li.querySelector('[name=gname]').value, size: li.querySelector('[name=gsize]').value }));
+  }
+  // Two numbers make the whole list. Names and numbers that somebody typed by hand stay.
+  function spread(f) {
+    const n = number(f.elements.many.value), size = f.elements.each.value;
+    if (!Number.isInteger(n) || n < 1 || n > 80 || !(number(size) > 0)) return;
+    const list = groupRows().slice(0, n).map(g => g.size === f.dataset.each ? { ...g, size } : g);
+    while (list.length < n) list.push({ name: 'Class ' + (list.length + 1), size });
+    f.dataset.each = size;
+    groupRows(list);
+  }
+
   function form() {
     const s = store.set || PLAIN, fresh = !store.set;
     const whole = (name, label, least, most, value) => `<label>${label}<input type="number" name="${name}" min="${least}" max="${most}" value="${value}" inputmode="numeric"></label>`;
     const time = (name, label, value) => `<label>${label}<input type="time" name="${name}" value="${clock(value)}"></label>`;
+    const rows = `<p class="small">In the order they come to eat. WasteLens corrects the numbers after every lunch. You can also paste a list, with a line such as "Class 1, 22" for each group.</p>
+      <ol id="rows">${s.groups.map(groupRow).join('')}</ol><button type="button" data-do="addgroup">Add a group</button>`;
+    const weeks = Kitchen.backdate(Array(Live.RULE.recent).fill(0), today()).reverse().map(r => `<label>${new Date(r.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}<input type="number" name="past" data-date="${r.date}" min="1" max="${MOST}" inputmode="numeric"></label>`).join('');
     $('#scene').dataset.html = 'form';
-    $('#scene').innerHTML = `<form id="form" novalidate><h2>${fresh ? 'Or set up your own kitchen' : 'Your kitchen'}</h2>
+    $('#scene').innerHTML = `<form id="form" novalidate data-each="${s.groups[0].size}"><h2>${fresh ? 'Or set up your own kitchen' : 'Your kitchen'}</h2>
       <div class="fields three">${whole('tray', 'People one tray feeds', 1, 500, s.tray)}${whole('cook', 'Minutes to heat a tray', 1, 240, s.cook)}
         ${whole('oven', 'Trays the oven takes', 1, 60, s.oven)}${whole('spare', 'Minutes to spare', 0, 30, s.spare ?? Live.RULE.spare)}
         ${time('open', 'Doors open', s.open)}${time('close', 'Last group is served at', s.close)}</div>
       <p class="small">Minutes to spare: how much earlier than the last moment WasteLens calls a tray. The last group is served earlier than the room closes. A tray can also be a pot of rice: how many people it feeds, and how long it cooks. If a meal has a main dish and a hot side in separate trays, count the two as one tray, and heat both when it calls.</p>
-      <label class="wide">Groups in the order they come to eat, with the usual number. WasteLens corrects the numbers after every lunch.<textarea name="groups" rows="5">${esc(s.groups.map(g => g.name + ', ' + g.size).join('\n'))}</textarea></label>
-      ${fresh ? `<label class="wide">How many people came on your last ${Stage.dayName(today())}s? Newest last, 5 numbers or more. Leave it empty if you don't know.<input type="text" name="past" placeholder="212, 205, 221, 198, 216"></label>` : ''}
+      ${fresh ? `<div class="fields three">${whole('many', 'Groups that come to eat', 1, 80, s.groups.length)}${whole('each', 'People in a group, about', 1, 2000, s.groups[0].size)}</div>
+      <details id="names"><summary>Give each group its own name and number</summary>${rows}</details>
+      <fieldset class="weeks"><legend>How many people came on your last ${Stage.dayName(today())}s? Fill in at least ${Live.RULE.least}. If you don't know, leave them all empty.</legend>${weeks}</fieldset>` : `<h3>Your groups</h3>${rows}`}
+      <label class="tickline"><input type="checkbox" name="daily"${s.daily ? ' checked' : ''}> Count at every lunch. This saves more food, but you tap nearly every day. Without it, WasteLens asks you only on quiet days.</label>
       <p id="oops" class="oops" role="alert"></p><button class="solid">Save my kitchen</button></form>`;
   }
   function minutes(text) {
@@ -813,24 +837,27 @@
     if (!whole(s.oven, 1, 60)) return bad('oven', 'Trays the oven takes must be a whole number from 1 to 60.');
     if (!whole(s.spare, 0, 30)) return bad('spare', 'Spare minutes must be a whole number from 0 to 30.');
     if (!(s.close - s.open >= 15)) return bad('close', 'The last group must be served at least 15 minutes after the doors open.');
-    const read = Kitchen.readGroups(v('groups'));
-    if (read.fixed) {
-      f.elements.groups.value = read.fixed;
-      return bad('groups', 'WasteLens put a comma before the numbers. Check them, then save again.');
+    if (f.elements.daily.checked) s.daily = true;
+    if (f.elements.many && !whole(+v('many'), 1, 80)) return bad('many', 'Groups that come to eat must be a whole number from 1 to 80.');
+    if (f.elements.each && !whole(+v('each'), 1, 2000)) return bad('each', 'People in a group must be a whole number from 1 to 2,000.');
+    s.groups = groupRows().map((g, i) => ({ name: g.name.trim() || 'Group ' + (i + 1), size: number(g.size) }));
+    const wrong = s.groups.findIndex(g => !whole(g.size, 1, 2000));
+    if (wrong >= 0) {
+      if (f.elements.many) $('#names').open = true;
+      return oops(`How many people are usually in ${s.groups[wrong].name}? Write a whole number from 1 to 2,000.`, $('#rows').children[wrong].querySelector('[name=gsize]'));
     }
-    if (read.line) return bad('groups', `Write "${read.line.slice(0, 30)}" as a name, a comma and the usual number, like: Class 1, 22`);
-    if (!whole(read.groups.length, 1, 80)) return bad('groups', 'Add between 1 and 80 groups.');
-    s.groups = read.groups;
-    if (f.elements.past && v('past')) {
-      const past = Kitchen.readCounts(v('past'));
-      if (!past) return bad('past', 'Those numbers are not clear. Put a space between them, like: 1050 1020 990');
-      if (past.length < Live.RULE.least || past.some(n => n > MOST)) return bad('past', 'Type at least 5 whole numbers up to 5,000, or leave this empty.');
-      const usual = Live.middle(past), far = past.find(n => Kitchen.far(n, usual));
-      if (far && f.dataset.odd !== v('past')) {
-        f.dataset.odd = v('past');
-        return bad('past', `Is ${num(far)} right? The others are about ${num(usual)}. If it is right, save again.`);
+    if (!whole(s.groups.length, 1, 80)) return oops('Add between 1 and 80 groups.', $('[data-do=addgroup]'));
+    const boxes = [...f.querySelectorAll('[name=past]')], filled = boxes.filter(e => e.value.trim() || e.validity.badInput);
+    if (filled.length) {
+      const wrong = filled.find(e => !whole(number(e.value), 1, MOST));
+      if (wrong) return oops(`Write a whole number from 1 to ${num(MOST)}, or leave this box empty.`, wrong);
+      if (filled.length < Live.RULE.least) return oops(`Fill in at least ${Live.RULE.least} of these, or leave them all empty.`, boxes.find(e => !e.value));
+      const past = filled.map(e => +e.value), usual = Live.middle(past), far = filled.find(e => Kitchen.far(+e.value, usual));
+      if (far && f.dataset.odd !== past.join()) {
+        f.dataset.odd = past.join();
+        return oops(`Is ${num(+far.value)} right? The others are about ${num(usual)}. If it is right, save again.`, far);
       }
-      store.log = Kitchen.backdate(past.slice(-Live.RULE.recent), today());
+      store.log = filled.map(e => ({ date: e.dataset.date, n: +e.value, typed: true })).reverse();
     }
     const was = store.set, d = store.day;
     // What WasteLens learned about the groups stays true if they are still the same groups.
@@ -907,6 +934,10 @@
       draw();
     },
     left(f, n) {
+      if (n < 0) {
+        f.value = f.defaultValue;
+        return oops('Write 0 or more.', f);
+      }
       const most = Kitchen.finish(store.set, store.log, store.day).heated;
       if (n > most) {
         f.value = f.defaultValue;
@@ -917,6 +948,10 @@
       answer(f, 'left', Number.isNaN(n) ? null : n);
     },
     dry(f, n) {
+      if (n < 0) {
+        f.value = f.defaultValue;
+        return oops('Write 0 or more.', f);
+      }
       const u = usual(present());
       if (count(n) && !slip(f, n, n > 20 && n > u / 4, `Did ${num(n)} people get no lunch? Usually about ${num(u)} eat here.`)) answer(f, 'dry', n);
     },
@@ -945,7 +980,12 @@
     const g = Kitchen.progress(store.set, store.day.events)[i];
     strip = odd = null;
     pick = pick === i && g.state !== 'todo' ? null : i;
-    if (phase() !== 'before' && g.state === 'todo') return push({ k: 'ate', i, n: real && taught() ? CAME[i] : null });
+    // Once the practice has shown how, it writes the number itself. Then the sheet must not cover the other groups.
+    const n = real && taught() ? CAME[i] : null;
+    if (phase() !== 'before' && g.state === 'todo') {
+      if (n != null) pick = null;
+      return push({ k: 'ate', i, n });
+    }
     decide();
     draw();
   }
@@ -1072,6 +1112,16 @@
   const actions = {
     practise,
     leave,
+    addgroup() {
+      const list = groupRows();
+      groupRows([...list, { name: 'Class ' + (list.length + 1), size: list.at(-1)?.size || 22 }]);
+      $('#rows').lastElementChild.querySelector('input').select();
+    },
+    ungroup(b) {
+      const at = [...$('#rows').children].indexOf(b.closest('li'));
+      groupRows(groupRows().filter((_, i) => i !== at));
+      $('[data-do=addgroup]').focus();
+    },
     change() { view = 'set'; $('#scene').dataset.html = ''; draw(true); },
     cancel() { view = ''; draw(true); },
     again(b) {
@@ -1203,7 +1253,18 @@
   document.addEventListener('change', e => {
     const f = e.target;
     if (f.name === 'keep' || f.name === 'fate') answer(f, f.name, f.value);
+    else if (f.name === 'many' || f.name === 'each') spread(f.form);
     else if (Object.hasOwn(changed, f.id)) changed[f.id](f, Math.round(number(f.value)));
+  });
+  // A list of groups copied from somewhere else fills all the rows.
+  document.addEventListener('paste', e => {
+    const text = e.clipboardData?.getData('text').trim() ?? '';
+    if (e.target.name !== 'gname' || !text.includes('\n')) return;
+    e.preventDefault();
+    let read = Kitchen.readGroups(text);
+    if (read.fixed) read = Kitchen.readGroups(read.fixed);
+    if (read.groups?.length) groupRows(read.groups);
+    else oops(`Write "${read.line.slice(0, 30)}" as a name, a comma and the usual number, like: Class 1, 22`, e.target);
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('button');

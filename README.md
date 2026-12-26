@@ -25,7 +25,9 @@ The city of Nantes in France publishes how many meals each school canteen ordere
 | By eye: heat more when only two trays are left | 304,364 | 4,722 | none |
 | Two trays stay cold every day, and go in when the counter runs low | 341,958 | 2,456 | none |
 | Decide once, before lunch, with one tray to spare | 348,285 | 73 | none |
-| A sum with a pencil after each class, every day | 293,941 | 89 | 92% |
+| A sum with a pencil after each class, one tray to spare | 293,941 | 89 | 92% |
+| The same sum, two trays to spare | 323,222 | 0 | 92% |
+| WasteLens on a phone, if the cook counts every day | 294,475 | 13 | 92% |
 | The same sum, only on the days WasteLens picks | 315,426 | 34 | 18% |
 | WasteLens on paper | 313,719 | 7 | 18% |
 | **WasteLens on a phone** | **311,020** | **8** | **18%** |
@@ -36,9 +38,9 @@ The risk is 8 more people without a meal, among 6,807,978 who ate, when every cl
 
 **Two trays every day** is what some French canteens do, for example in [Couëron](https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/). **Deciding once before lunch** cut 1% in the strictest test, and WasteLens 8%, so watching the line does most of the work.
 
-**What the pencil shows.** Used every day it saves more food than the phone, and it is safer when the oven stops (89 more people without a meal, against 358). It costs a sum after every class on 92% of the days. WasteLens says in the morning which days are worth it, rings at the last safe minute, and learns how many meals nobody counted.
+**What the pencil shows.** With two trays to spare it leaves nobody extra without a meal, and it is safer than the phone when the oven stops (0 more people without a meal, against 358). It costs a sum after every class on 92% of the days. WasteLens saves about as much and says in the morning which days are worth the work. For the same work it saves more: 24% against 17%, and 15% against 10% in the strictest test. It also learns how many meals nobody counted.
 
-**The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more.
+**The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more, or two to be careful.
 
 **What is real:** the schools, the days, the meals ordered and the meals eaten. **What is made up:** the order and minute each class arrives, the class sizes, and the kitchen (trays of 10, 15 minutes to heat, six at a time, a cook who needs 2 minutes to answer). Nobody records those. **What is assumed:** that these kitchens heated everything first, that they knew before lunch which classes were away, and that every class is counted. No real kitchen has used WasteLens yet. `proof.html` shows other kitchens, slow ovens, an oven that stops, a phone that dies, and the cases where the pencil is better.
 

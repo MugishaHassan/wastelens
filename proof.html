@@ -65,17 +65,19 @@
    <p><b>A decision before lunch</b> means that nobody has to watch the line: heat for the busiest recent lunch, and one tray more. It cut 10%, and 73 more people went without. In the strictest test it cut 1%, and WasteLens 8%. So watching the line does most of the work.</p>
    <p><b>Many are afraid to.</b> New York State's <a href="https://www.cn.nysed.gov/sites/cn/files/updated-pdf-with-notes.pdf">training for school kitchens</a> asks for small batches, and says why the staff resist: they fear not having enough. WasteLens answers that fear with a minute on the clock.</p>
    <p><b>By eye</b> it goes wrong too often. A cook who heats more as soon as only two trays are left ends up with 21.6% fewer meals over, but 4,722 more people got no lunch: a rush at the wrong minute empties the counter before the next tray is hot. With nothing in reserve it was 44,638.</p>
-   <p><b>With a pencil</b> it works, because the idea is that simple. After each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more. It is free, and it left 24.3% fewer meals over, more than WasteLens saves. The price is the work: somebody has to do the sum on 92% of the days, and 89 more people went without. Used only on the days that WasteLens picks, the same sum cut 18.8%, and 34 more people went without. When the oven stops for ten minutes the pencil is still safer: 89 more people without lunch, against 358.</p>
+   <p><b>With a pencil</b> it works, because the idea is that simple. After each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and a tray or two more. With one tray to spare it left 24% fewer meals over, and 89 more people went without. With two trays to spare it left 17% fewer, and nobody extra went without. It is free. The price is the work: somebody has to do the sum on 92% of the days. When the oven stops for ten minutes, the pencil is safer than the phone: 89 more people without lunch with one tray to spare and 0 with two, against 358.</p>
    <p><b>WasteLens on paper</b> needs no sums. For each class, the card says how many people may have eaten before the next tray must go in.</p>
-   <p><b>WasteLens on a phone</b> first says which lunches are worth watching: 18% of them. Then it does the sum, knows the last safe minute, and rings. It also notices mistakes. When 1 meal in 20 was never counted, the pencil left 5,364 more people without lunch. WasteLens left 167 at first, and 31 once it had learned from the leftovers. A cook who notices it can add 5% by hand. Then the pencil left 236.</p>
+   <p><b>WasteLens on a phone</b> first says which lunches are worth watching: 18% of them. Then it does the sum, knows the last safe minute, and rings. It saved about as much as the careful pencil: 20% against 17%, and 8% against 10% in the strictest test.</p>
+   <p><b>A cook who is ready to count every day</b> can switch that on in My kitchen. For the same work as the careful pencil it saved more: 24%, and 15% in the strictest test. 13 more people went without.</p>
+   <p><b>It notices mistakes.</b> When 1 meal in 20 was never counted, the pencil left 5,364 more people without lunch with one tray to spare, and 328 with two. WasteLens left 167 at first, and 31 once it had learned from the leftovers. A cook who notices it can add 5% by hand. Then the pencil with one tray to spare left 236.</p>
    <p><b>With a slow oven it is a choice.</b> If a tray needs 30 minutes, the pencil cuts 24% and WasteLens 12%. But the pencil leaves 1,597 more people without lunch, and WasteLens 12. Counted as WasteLens counts, with one person as 20 meals, the pencil still comes out ahead.</p>
   </div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Ten ways to cook"><table id="ways"></table></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Twelve ways to cook"><table id="ways"></table></div>
  </section>
 
- <section class="pair white">
+ <section class="white folded">
+  <details><summary><h2>What changes the result</h2></summary><div class="pair">
   <div class="words">
-   <h2>What changes the result</h2>
    <p>The main test heats trays of 10 in 15 minutes, six at a time, and serves for 75 minutes. Classes come in rushes and lulls, and the cook needs 2 minutes to answer a call. Nobody records those, so they are guesses. The table shows other kitchens, and what happens when things go wrong.</p>
    <p><b>Know your oven.</b> The longer a tray takes, the sooner WasteLens has to decide, and the less it can save. With trays that need 30 minutes it cuts 12%, and with 45 minutes 8%. If a tray needs an hour, WasteLens cannot help, and heats everything first. Time a tray before lunch, because a wrong number leaves people without food.</p>
    <p><b>Count the meals.</b> Tapping a class without its number still works, but cuts only 9%.</p>
@@ -84,21 +86,10 @@
    <p><b>Say when a big class is coming.</b> If the last class is twice its usual size and nobody knew, spare minutes do not help. If you know, heat more trays first: the plus button is there for that.</p>
   </div>
   <div class="scroll" tabindex="0" role="region" aria-label="Results for other kitchens"><table id="cases"></table></div>
+  </div></details>
  </section>
 
  <section class="pair">
-  <div class="words">
-   <h2>How it decides</h2>
-   <ol class="steps">
-    <li><b>Before lunch</b> it looks at the last 8 lunches on the same weekday, and at the last 3 lunches on any day. If even the last tray has a chance of 40% or more, everything is heated and nobody has to tap. Otherwise every tray that is at least 85% likely to be needed goes in. The others stay cold. If more meals are ordered than on those days, it expects more people. Days when less than half the usual number came, such as a strike, do not count. It never holds back more than 40% of the food, or more than the oven can still heat during lunch.</li>
-    <li><b>During lunch</b> it corrects the odds each time a class has eaten. This is Bayes' rule, the standard way to correct a guess as facts come in. When three more trays have become 85% likely, they go in at once. Waiting would save nothing.</li>
-    <li><b>A tray still in doubt</b> waits until the last minute that works: time for a tray a quarter slower than you said, two minutes for the cook to answer, and three spare minutes. Then it goes in, unless it is almost certain that nobody needs it. Trays due within six minutes of each other go in together, so that the phone rings less. It would rather heat 20 meals for nothing than send one person away.</li>
-    <li><b>The call stays</b> on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.</li>
-    <li><b>After lunch it learns</b> how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.</li>
-    <li><b>The paper card</b> is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.</li>
-   </ol>
-   <p>With fewer than 5 past lunches it holds nothing back.</p>
-  </div>
   <div class="words" id="limits">
    <h2>What this does not prove</h2>
    <ul>
@@ -117,24 +108,34 @@
   </div>
  </section>
 
- <section class="pair white">
-  <div class="words">
-   <h2>Why it matters</h2>
+ <section class="white folded">
+  <details><summary><h2>How it decides</h2></summary><div class="words">
+   <ol class="steps">
+    <li><b>Before lunch</b> it looks at the last 8 lunches on the same weekday, and at the last 3 lunches on any day. If even the last tray has a chance of 40% or more, everything is heated and nobody has to tap. Otherwise every tray that is at least 85% likely to be needed goes in. The others stay cold. If more meals are ordered than on those days, it expects more people. Days when less than half the usual number came, such as a strike, do not count. It never holds back more than 40% of the food, or more than the oven can still heat during lunch.</li>
+    <li><b>During lunch</b> it corrects the odds each time a class has eaten. This is Bayes' rule, the standard way to correct a guess as facts come in. When three more trays have become 85% likely, they go in at once. Waiting would save nothing.</li>
+    <li><b>A tray still in doubt</b> waits until the last minute that works: time for a tray a quarter slower than you said, two minutes for the cook to answer, and three spare minutes. Then it goes in, unless it is almost certain that nobody needs it. Trays due within six minutes of each other go in together, so that the phone rings less. It would rather heat 20 meals for nothing than send one person away.</li>
+    <li><b>The call stays</b> on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.</li>
+    <li><b>After lunch it learns</b> how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.</li>
+    <li><b>The paper card</b> is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.</li>
+   </ol>
+   <p>With fewer than 5 past lunches it holds nothing back.</p>
+  </div></details>
+  <details><summary><h2>Why it matters</h2></summary><div class="words">
    <p>In the school year 2018 to 2019 Nantes made about 16,000 school meals a day, and about 1,350 of them were too many. Children there may decide on the morning itself, so nobody can order the exact number.</p>
    <p>The city had two computer models built to predict the number of children weeks ahead. In its own test they cut the surplus from 9.6% to 6.5% and 6.6%, with 8 and 17 days on which food would have been short. With no spare meals, one of them would have run out on 89 of 131 days. <a href="https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_nombre-convives-jour-cantine-nantes-2011/attachments/rapport_experimentation_gaspillage_alimentaire_v1_pdf">The city's report</a> says it plainly: having enough for every child comes first.</p>
    <p>So most days there is spare food. WasteLens decides, on the day, whether it gets heated. In Nantes charities collect surplus meals, and under <a href="https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483">French food rules</a> a chilled meal must be eaten on the day it is first reheated. One that was never opened, and stayed below 3 °C, <a href="https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402">can be served the next day</a>, until its use-by date. How often canteens really do that is not known. <a href="https://developpementdurable.grandlyon.com/app/uploads/2017/10/ClubDD-GL-17dec19-restitution.pdf">Caluire-et-Cuire</a>, with 14 school restaurants, says that a dish that was not heated can be served another day. Some canteens in Couëron, and <a href="https://driaaf.ile-de-france.agriculture.gouv.fr/IMG/pdf/Donner_aux_associations_d_aide_alimentaire_-Restauration_collective_cle0cc1d1.pdf">Angers</a>, give their spare meals to charities.</p>
-  </div>
-  <div class="words">
-   <h2>Not only in Nantes</h2>
+  </div></details>
+  <details><summary><h2>Not only in Nantes</h2></summary><div class="words">
    <p>Nantes is in the test because it publishes its counts. WasteLens fits any kitchen that heats food in batches and serves people in groups, such as hospital wards or factory shifts.</p>
    <p>Kitchens that serve food to the public threw away 290 million tonnes of it in 2022, according to the <a href="https://www.unep.org/en/news-and-stories/press-release/world-squanders-over-1-billion-meals-day-un-report">United Nations</a>.</p>
-   <h2>Sources</h2>
+  </div></details>
+  <details><summary><h2>Sources</h2></summary><div class="words">
    <ul>
     <li><a href="https://data.nantesmetropole.fr/explore/dataset/244400404_nombre-convives-jour-cantine-nantes-2011/">Number of diners per day and canteen since 2011</a>, Ville de Nantes, Licence Ouverte (Etalab).</li>
     <li><a href="https://actu.fr/pays-de-la-loire/nantes_44109/nantes-la-cuisine-centrale-des-cantines-scolaires-va-etre-remplacee_62787618.html">Nantes delivers its school meals chilled</a> and each school reheats them, actu.fr.</li>
     <li>The test code is in <a href="https://github.com/MugishaHassan/wastelens">the repository</a>: <code>node tests/nantes-run.cjs check</code>.</li>
    </ul>
-  </div>
+  </div></details>
  </section>
 </main>
 <footer class="foot"><p>AI tools wrote the code, the test and this page. The lunch counts are real and belong to the city of Nantes.</p></footer>
