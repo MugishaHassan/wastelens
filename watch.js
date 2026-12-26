@@ -66,21 +66,20 @@
     const base = line.shares, sum = base.reduce((a, b) => a + b, 0);
     line.usual = base.map(b => Math.round(b / sum * x.usual));
     const here = base.reduce((a, b, i) => a + (line.sizes[i] ? b : 0), 0) / sum;
-    const p = Live.plan(k, Live.expect(x.past, x.meals), here);
-    film.first = Stage.first(k, x.past, p, Stage.dayName(x.date) + 's');
+    const p = Live.plan(k, Live.expect(x.past, x.meals, x.lately), here);
+    const away = line.sizes.filter(n => !n).length;
+    film.first = Stage.first(k, x.past, p, Stage.dayName(x.date) + 's', away, ['class', 'classes']);
     film.first.why = film.first.why.replace('Your last', 'The last').replace('your last', 'the last');
     $('#where').textContent = Stage.school(x.name) + ', ' + Stage.longDate(x.date);
-    const away = line.sizes.filter(n => !n).length;
-    $('#facts').textContent = `${num(x.meals)} chilled meals, ${K.tray} to a tray. The oven takes ${K.oven} trays and needs ${K.cook} minutes.`
-      + (away ? ` ${many(away, 'class is', 'classes are')} away.` : '');
+    $('#facts').textContent = `${num(x.meals)} chilled meals, ${K.tray} to a tray. The oven takes ${K.oven} trays and needs ${K.cook} minutes.`;
     const o = REPLAY.others;
     $('#others').textContent = x.name === REPLAY.name && x.date === REPLAY.first
       ? ` In ${num(o.times)} other made-up lines for this day, heating more when it looks low ran out ${num(o.low)} times,`
         + ` and WasteLens ${o.live ? many(o.live, 'time') : 'never'}.`
       : '';
     const i = x.name === REPLAY.name ? rows.findIndex(r => r.d.date === x.date) : -1;
-    if (i >= 0 && quiet(rows[i]))
-      $('#facts').textContent += ` This is a quiet day: trays stayed cold on ${rows.filter(quiet).length} of that year's ${rows.length} lunches.`;
+    if (i >= 0)
+      $('#facts').textContent += rows[i].held ? ' This is a quiet day. On most days WasteLens says before lunch: heat everything, nothing to tap.' : '';
     $('#line').innerHTML = line.sizes.map((n, i) => `<li><b>Class ${i + 1}</b><span></span></li>`).join('');
     const last = film.live.frames.length - 1;
     $('#marks').innerHTML = film.live.frames.map((f, i) => called(i) ? `<i style="left:${i / last * 100}%"></i>` : '').join('');
@@ -97,7 +96,7 @@
   // The same lunch with the paper card: what the cook would have written down, and which trays go in.
   function paper() {
     const classes = line.shares.map((size, i) => ({ name: 'Class ' + (i + 1), size, state: line.sizes[i] ? 'todo' : 'away' }));
-    const c = Live.card(k, Live.expect(x.past, x.meals), classes);
+    const c = Live.card(k, Live.expect(x.past, x.meals, x.lately), classes);
     $('#paper').hidden = !c.rows.length;
     let eaten = 0, trays = c.start;
     const rows = c.rows.map(r => {
@@ -106,7 +105,7 @@
         const goes = j === trays && limit != null && eaten > limit;
         if (goes)
           trays++;
-        const rule = limit == null ? 'too late' : limit < 0 ? 'now' : `over ${num(limit)}`;
+        const rule = Stage.limit(limit);
         return `<td${goes ? ' class="goes"' : ''}>${rule}${goes ? ':<br>goes in' : ''}</td>`;
       }).slice(c.start);
       return `<tr><th scope="row">${r.name}</th><td class="pen">${eaten}</td>${cells.join('')}</tr>`;
@@ -120,8 +119,8 @@
     if (box.dataset.rows !== names.join())
       box.innerHTML = `<div class="heads" role="row"><span role="columnheader">Trays</span>
         <span role="columnheader" id="h-left"></span><span role="columnheader" id="h-out"></span></div>`
-        + names.map(n => `<div class="way ${n}" role="row"><div class="tag" role="rowheader">${WAYS[n]}</div>
-          <ol class="trays" aria-hidden="true"></ol><p role="cell"><b></b><span></span></p><p role="cell"><b></b><span></span></p></div>`).join('');
+        + names.map(n => `<div class="way ${n}" role="row"><div class="tag" role="rowheader">${WAYS[n]}<small></small></div>
+          <ol class="trays" aria-hidden="true"></ol><p role="cell"><b></b><span></span></p><p role="cell"><b></b><span></span><i class="folk" aria-hidden="true"></i></p></div>`).join('');
     box.dataset.rows = names.join();
     const over = rows[names[0]].f.over;
     const heads = over ? ['Hot meals left over', 'Went without lunch'] : ['Hot meals ready', 'Waiting for food'];
@@ -137,6 +136,10 @@
       $('span', a).textContent = heads[0].toLowerCase();
       $('span', b).textContent = heads[1].toLowerCase();
       b.classList.toggle('bad', f.queue > 0);
+      // One small figure for each person who waits. A long line is cut: the number says the rest.
+      $('.folk', b).style.setProperty('--n', Math.min(10, f.queue));
+      const there = f.over && f.queue && Math.ceil(x.meals / K.tray) > f.ready + f.oven.length;
+      $('small', row).textContent = there ? `${num(f.queue)} still waiting. Their food is there, but cold.` : '';
     });
   }
 
@@ -192,8 +195,9 @@
     if (saved)
       return {
         tone: 'cold',
-        title: `${many(b.cold, 'tray')} stayed cold`,
-        why: came + `${many(b.left, 'hot meal was', 'hot meals were')} left over, not ${num(a.left)}.`,
+        title: `${many(b.cold, 'tray')} saved`,
+        why: came + `${many(b.left, 'hot meal was', 'hot meals were')} left over, not ${num(a.left)}. `
+          + (b.cold === 1 ? 'The cold tray is still sealed: serve it another day, or give it away.' : 'The cold trays are still sealed: serve them another day, or give them away.'),
       };
     return {
       tone: 'cold',
@@ -394,7 +398,7 @@
     const you = mine.s.result();
     const us = film.live.end;
     const all = film.all.end;
-    const score = r => r.left + 10 * r.short;
+    const score = r => r.left + Live.RULE.care * r.short;
     let title = 'WasteLens did better';
     if (score(you) < score(us))
       title = 'You beat WasteLens';
@@ -459,14 +463,15 @@
   let chosen = 0;
   function year() {
     const n = rows.filter(quiet).length;
+    const calm = rows.filter(r => !r.held).length;
     const cold = total('live', 'cold');
     const extra = w => total(w, 'short') - total('all', 'short');
     const without = w => extra(w) ? many(extra(w), 'more person', 'more people') + ' went without' : 'nobody else went without';
     $('#title-year').textContent = `One school year, ${rows.length} lunches`;
-    $('#most').textContent = `On most days nothing changes: ${rows.length - n} times every tray went in the oven. On the other ${n} days WasteLens kept ${many(cold, 'tray')} cold.`;
+    $('#most').textContent = `On ${calm} of these days WasteLens said before lunch: heat everything, nobody has to tap. On the other ${rows.length - calm} the cook tapped the classes. On ${n} of those, trays stayed cold: ${num(cold)} in all.`;
     $('#sum').textContent = `So ${num(total('live', 'left'))} hot meals were left over in the year, not ${num(total('all', 'left'))}, and ${without('live')}.`;
     $('#rivals').textContent = `Heating more only when food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. `
-      + `A sum with a pencil after each class did best at this school: it left ${num(total('pencil', 'left'))}, and ${without('pencil')}.`;
+      + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}. But then somebody has to count on every one of these days.`;
     $('#span').textContent = `${Stage.school(REPLAY.name)}: every lunch from ${plainDay(rows[0].d.date)} to ${plainDay(rows.at(-1).d.date)}, except days when most of the city stayed home.`;
     $('#lunch').max = rows.length - 1;
     $('#lunches').innerHTML = table(['Day', 'Ordered', 'Came', 'Left over, all heated', 'Left over, WasteLens'],
@@ -520,9 +525,9 @@
     let text = r.all.left ? `${num(r.all.left)} left over either way.` : 'Nothing left over either way.';
     if (gap)
       text = `${num(r.live.left)} hot meals left over, not ${num(r.all.left)}.`;
-    if (gap && r.all.left >= 40 && r.live.left > .7 * r.all.left)
+    if (r.all.left >= 40 && r.live.left > .7 * r.all.left)
       text += ` Nobody saw this coming: the ${Stage.dayName(r.d.date)}s before fed ${num(Math.min(...before))} to ${num(Math.max(...before))},`
-        + ` so only ${many(r.held, 'tray')} had been kept cold.`;
+        + (r.held ? ` so only ${many(r.held, 'tray')} had been kept cold.` : ' so everything was heated.');
     $('#that').textContent = `${short(r.d.date)}: ${num(r.d.n)} people came, for ${num(r.d.meals)} meals. ${text}`;
   }
 

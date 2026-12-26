@@ -47,8 +47,10 @@ const Trial = (() => {
         if (skip.has(d))
           continue;
         const w = weekday(d), same = days[w] ??= [], meals = a[i + 1], n = a[i + 2];
+        const row = { n, meals, d, off: null };
         if (all.length >= TL.RULE.least) {
           const rows = same.length >= TL.RULE.least ? same : all, past = TL.normal(rows);
+          row.off = TL.off(n, TL.expect(past, meals));
           out.push({
             name,
             half,
@@ -57,8 +59,9 @@ const Trial = (() => {
             meals,
             n,
             past,
-            rows,
-            upto: rows.length,
+            all,
+            upto: all.length,
+            lately: all.slice(-TL.RULE.lately).filter(r => r.off != null && d - r.d <= TL.RULE.near).map(r => r.off),
             usual: middle(past.map(r => r.n)),
           });
         }
@@ -67,7 +70,6 @@ const Trial = (() => {
           c[0] += n;
           c[1] += middle(same.slice(-8).map(r => r.n));
         }
-        const row = { n, meals };
         same.push(row);
         all.push(row);
       }
@@ -100,7 +102,7 @@ const Trial = (() => {
     open: 720,
     close: 720 + kitchen.minutes,
   });
-  const start = (x, rule, kitchen = KITCHEN, o = {}, line = sizes(x, o)) => TN.lunch(hours(x, kitchen), TL.expect(x.past, x.meals), line.sizes, {
+  const start = (x, rule, kitchen = KITCHEN, o = {}, line = sizes(x, o)) => TN.lunch(hours(x, kitchen), TL.expect(x.past, x.meals, x.lately), line.sizes, {
     ...USUAL,
     ...o,
     rule,
@@ -114,10 +116,10 @@ const Trial = (() => {
     eaten: 0,
     all: { left: 0, short: 0 },
     low: { left: 0, short: 0 },
-    live: { left: 0, short: 0, cold: 0, calls: 0, held: 0, waits: 0, waitMin: 0, kept: 0, rings: 0 },
+    live: { left: 0, short: 0, days: 0, cold: 0, calls: 0, held: 0, waits: 0, waitMin: 0, kept: 0, rings: 0 },
     best: { left: 0, short: 0 },
-    recount: { left: 0, short: 0 },
-    card: { left: 0, short: 0 },
+    recount: { left: 0, short: 0, days: 0 },
+    card: { left: 0, short: 0, days: 0 },
   });
 
   function add(t, x, kitchen, o, rules = ['low', 'live', 'recount', 'card', 'best']) {
@@ -134,6 +136,8 @@ const Trial = (() => {
       const r = one(x, rule, kitchen, o, line), q = t[rule];
       q.left += r.left;
       q.short += r.short;
+      if ('days' in q)
+        q.days += r.cold + r.calls ? 1 : 0; // trays were held back, so somebody has to count
       if (rule === 'live') {
         q.cold += r.cold;
         q.calls += r.calls;
@@ -156,7 +160,7 @@ const Trial = (() => {
       const classes = TN.classes(base, x.n, x.usual, i, TN.hash(x.date + x.name) % 2 === 1);
       for (const rule of rules) {
         const o = { ...USUAL, rule, shares: base, seed: i * 7 + 3 };
-        out[rule] += TN.lunch(hours(x, KITCHEN), TL.expect(x.past, x.meals), classes, o).run().short > 0;
+        out[rule] += TN.lunch(hours(x, KITCHEN), TL.expect(x.past, x.meals, x.lately), classes, o).run().short > 0;
       }
     }
     return out;

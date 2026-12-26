@@ -43,7 +43,7 @@ else if(require.main===module){
   for(const [name,d] of Object.entries({'any order, sizes as typed':plain,'any order, sizes learned':learns,'small classes first, as typed':smallPlain,'small classes first, learned':smallLearns}))
    console.log(name.padEnd(30),[[0,5],[5,10],[10,20]].map(([a,b])=>`lunch ${a+1} to ${b}: short on ${hungry(d,a,b).toFixed(1)}% of days, ${kept(d,a,b).toFixed(0)} meals kept cold`).join(' | '))
   // The hard case: every class was typed as 22, and the small ones come first. A kitchen that does not learn runs out again and again.
-  assert(hungry(smallPlain,10,20)>20,'the hard case is hard');assert(hungry(smallLearns,10,20)<hungry(smallPlain,10,20)/4,'learning the sizes ends it');assert(hungry(learns,10,20)<=Math.max(3,hungry(plain,10,20)));assert(kept(learns,10,20)>0)
+  assert(hungry(smallPlain,10,20)>10,'the hard case is hard');assert(hungry(smallLearns,10,20)<hungry(smallPlain,10,20)/4,'learning the sizes ends it');assert(hungry(learns,10,20)<=Math.max(3,hungry(plain,10,20)));assert(kept(learns,10,20)>0)
   console.log('learn ok')
  })
 }

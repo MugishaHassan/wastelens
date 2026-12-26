@@ -96,7 +96,8 @@ const Line = (() => {
       ? { first: k.meals, cold: 0 }
       : rule === 'hand'
         ? { first: k.meals - o.hold * k.tray, cold: o.hold }
-        : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0);
+        // Without WasteLens nobody says on which days the line needs no watching.
+        : rule === 'recount' && morning && counts.length ? byHand() : LineLive.plan(k, counts, here0, rule === 'live' || rule === 'card' ? undefined : 1);
     function byHand() {
       const cold = Math.max(0, Math.floor((k.meals - Math.min(...counts)) / k.tray));
       return { first: k.meals - cold * k.tray, cold };

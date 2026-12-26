@@ -23,20 +23,20 @@ async function doors(p){await p.click('[data-do=open]');if(await p.getAttribute(
 async function setUp(p,base,groups=GROUPS(10)){await p.goto(base+'kitchen.html');await p.fill('[name=groups]',groups);await p.fill('[name=past]','212, 205, 221, 198, 216, 209, 214, 203');await p.click('form .solid')}
 const parts={
  async replay(b,base){
-  const p=await b.page(1280,800);await p.goto(base);assert.equal(await text(p,'#say'),'Heat 9 trays. Keep 5 cold.');assert.match(await text(p,'#where'),/Réformes, Monday, 4 February 2019/);assert.match(await text(p,'#facts'),/quiet day: trays stayed cold on 10 of that year's 131 lunches/);await check(p,'start')
-  await p.clock.install();await p.click('#acts button');await p.clock.runFor(60000);assert.equal(await text(p,'#say'),'3 trays stayed cold');assert.match(await text(p,'#why'),/91 people came. Nobody went without. 15 hot meals were left over, not 45/)
-  const rows=await p.$$eval('.way',w=>w.map(r=>[r.querySelector('.tag').textContent,...[...r.querySelectorAll('p b')].map(x=>x.textContent)]));assert.deepEqual(rows,[['Heat everything first','45','0'],['Heat more when it looks low','0','5'],['WasteLens','15','0']]);await check(p,'end')
+  const p=await b.page(1280,800);await p.goto(base);assert.equal(await text(p,'#say'),'Heat 9 trays. Keep 5 cold.');assert.match(await text(p,'#where'),/Réformes, Monday, 4 February 2019/);assert.match(await text(p,'#facts'),/2 classes are away|quiet day\. On most days WasteLens says before lunch: heat everything, nothing to tap/);await check(p,'start')
+  await p.clock.install();await p.click('#acts button');await p.clock.runFor(60000);assert.equal(await text(p,'#say'),'3 trays saved');assert.match(await text(p,'#why'),/91 people came. Nobody went without. 15 hot meals were left over, not 45\. The cold trays are still sealed: serve them another day, or give them away/)
+  const rows=await p.$$eval('.way',w=>w.map(r=>[r.querySelector('.tag').firstChild.textContent,...[...r.querySelectorAll('p b')].map(x=>x.textContent)]));assert.deepEqual(rows,[['Heat everything first','45','0'],['Heat more when it looks low','0','5'],['WasteLens','15','0']]);assert.equal(await text(p,'.way.low small'),'5 still waiting. Their food is there, but cold.');await check(p,'end')
   const call=await p.evaluate(()=>{for(let i=0;i<WasteLens.frames();i++){WasteLens.go(i);if(document.querySelector('#call').className==='call hot')return i}});await p.fill('#slide',String(call));assert.match(await text(p,'#say'),/^Heat \d trays? now$/);assert.equal(await p.getAttribute('#call','class'),'call hot');await check(p,'call')
  },
  async year(b,base){
   const p=await b.page(1280,800);await p.goto(base);await p.clock.install()
-  assert.equal(await text(p,'#title-year'),'One school year, 131 lunches');assert.match(await text(p,'#most'),/121 .*every tray.*10 /s);assert.match(await text(p,'#sum'),/861 .*not 1,051/s);assert.match(await text(p,'#rivals'),/left 527, but 86 children got no lunch.*did best at this school: it left 791/s)
+  assert.equal(await text(p,'#title-year'),'One school year, 131 lunches');assert.match(await text(p,'#most'),/On 98 of these days WasteLens said before lunch: heat everything, nobody has to tap\. On the other 33 .*On 6 of those, trays stayed cold: 14 in all/s);assert.match(await text(p,'#sum'),/911 .*not 1,051/s);assert.match(await text(p,'#rivals'),/left 516, but 95 children got no lunch.*pencil after each class left 771/s)
   // The paper card, filled in for the lunch on the page: the same trays go in as in the replay.
   assert.deepEqual(await p.$$eval('#paper-card .pen',x=>x.map(e=>+e.textContent)),[21,42,64,91]);assert.equal(await p.$$eval('#paper-card .goes',x=>x.length),2);assert.match(await text(p,'#paper'),/On the 39,091 test lunches the card left \d\d\.\d% fewer/)
-  assert.equal(await p.$$eval('#lunches tr',r=>r.length),132);assert.equal(await p.$$eval('#lunches tr',r=>[...r].slice(1).reduce((a,x)=>a+ +x.cells[4].textContent,0)),861,'the table adds up')
+  assert.equal(await p.$$eval('#lunches tr',r=>r.length),132);assert.equal(await p.$$eval('#lunches tr',r=>[...r].slice(1).reduce((a,x)=>a+ +x.cells[4].textContent,0)),911,'the table adds up')
   const was=await text(p,'#that');await p.focus('#lunch');await p.keyboard.press('ArrowRight');assert.notEqual(await text(p,'#that'),was,'arrow keys choose a day')
   const strip=p.locator('#strip'),box=await strip.boundingBox();await strip.click({position:{x:box.width-4,y:60}});assert.match(await text(p,'#that'),/^Fri 5 Jul/);await p.click('[data-do=that]');assert.match(await text(p,'#where'),/5 July 2019/)
-  await p.fill('#lunch',String(await p.evaluate(()=>REPLAY.lunches.findIndex(l=>l.date==='2019-02-07'))));assert.match(await text(p,'#that'),/83 hot meals left over, not 93. Nobody saw this coming: the Thursdays before fed 1\d\d to 1\d\d, so only 1 tray had been kept cold/)
+  await p.fill('#lunch',String(await p.evaluate(()=>REPLAY.lunches.findIndex(l=>l.date==='2019-02-07'))));assert.match(await text(p,'#that'),/93 left over either way\. Nobody saw this coming: the Thursdays before fed 1\d\d to 1\d\d, so everything was heated/)
   await p.click('[data-do=normal]');await p.clock.runFor(60000);assert.match(await text(p,'#say'),/^Every tray/);assert.match(await text(p,'#why'),/the same as heating everything first|No food was left over/)
   await p.click('#other summary');await p.waitForFunction(()=>document.querySelectorAll('#pick-school option').length>25);await p.selectOption('#pick-school',{index:3});await p.selectOption('#pick-day',{index:5});assert.doesNotMatch(await text(p,'#where'),/Réformes/);assert.match(await text(p,'#say'),/^Heat/)
  },
@@ -59,11 +59,11 @@ const parts={
   await p.fill('#meals','240');await p.press('#meals','Tab');assert.equal(await text(p,'#say'),'Put 3 trays in now');await p.click('[data-do=loaded]');assert.equal(await text(p,'#say'),'Heat 19 trays. Keep 5 cold.');assert.match(await text(p,'#why'),/last 8 Fridays fed 198 to 221/);await check(p,'before lunch')
   await p.click('[data-do=time]');await p.clock.runFor(17*60000+5000);await p.click('[data-do=timed]');assert.match(await text(p,'#scene'),/A tray takes 18 minutes/)
   await p.clock.pauseAt(new Date(2027,0,8,11,59,50));await doors(p);await p.clock.runFor(15000)
-  let calls=0,i=0,stood=0;const came=[21,20,23,19,22,21,20,22,21,20]
+  let calls=0,i=0,stood=0;const came=[19,18,20,18,19,18,19,20,18,19],ate=came.reduce((a,n)=>a+n)
   for(let m=0;m<80;m++){
    await p.clock.runFor(60000)
    if(i<10&&m>=(i+1)*7){await p.click(`[data-group="${i}"]`);if(i===4)await p.click('[data-do=more]');if(i===4)await p.click('[data-do=less]');await p.click(`.picks [data-n="${came[i]}"]`);assert.match(await text(p,`[data-group="${i}"]`),new RegExp(came[i]+' ate'));i++}
-   if(m===20){await p.reload();await p.clock.runFor(1000);assert.match(await text(p,'.taps'),/21 ate/,'a reload keeps the lunch')}
+   if(m===20){await p.reload();await p.clock.runFor(1000);assert.match(await text(p,'.taps'),new RegExp(came[0]+' ate'),'a reload keeps the lunch')}
    if(m===24)await check(p,'during lunch')
    if(await p.isVisible('[data-do=in]')){
     if(!calls&&!stood){assert.equal(await p.getAttribute('#call','class'),'call hot');assert(await p.evaluate(()=>beeps)>=3,'the alarm sounds');await check(p,'call');await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+1000))}
@@ -72,12 +72,12 @@ const parts={
    }
    const out=p.locator('#ovens button').first();if(await out.count()&&m%6===5)await out.click()
   }
-  assert(calls>0,'the cook was called');assert.match(await text(p,'#say'),/stayed cold|Every tray/);assert.match(await text(p,'#why'),/209 people ate/);await check(p,'after lunch')
+  assert(calls>0,'the cook was called');assert.match(await text(p,'#say'),/stayed cold|Every tray/);assert((await text(p,'#why')).includes(ate+' people ate'));await check(p,'after lunch')
   assert.match(await text(p,'.fields+.small'),/Taps alone miss second helpings/);await p.fill('#left','900');await p.press('#left','Tab');const [,heated]=/Only (\d+) meals were heated/.exec(await text(p,'#oops'));assert.equal(await p.inputValue('#left'),'')
-  await p.fill('#left',String(heated-209));await p.press('#left','Tab');assert.match(await text(p,'.fields+.small'),/Every meal that is gone was tapped\. After 2 more lunches like this one/)
+  await p.fill('#left',String(heated-ate));await p.press('#left','Tab');assert.match(await text(p,'.fields+.small'),/Every meal that is gone was tapped\. Count again after 2 more lunches/)
   await p.fill('#dry','2');await p.press('#dry','Tab');await p.check('[name=fate][value=given]');assert.match(await text(p,'.ask p'),/meals that were never heated will still be eaten/);await p.click('[data-do=save]')
-  assert.match(await text(p,'#say'),/^Saved\. Next Friday, keep \d cold\.$/);assert.match(await text(p,'#scene'),/Friday 8 January.*211 people came and 240 meals were ordered/s);await check(p,'saved')
-  assert.match(await text(p,'#records'),/Fri 8 Jan/);assert.match(await text(p,'#records'),/211/);assert.match(await text(p,'#records'),/(\d+) meals were never heated: \1 given away\./);const [d]=await Promise.all([p.waitForEvent('download'),p.click('[data-do=csv]')]);assert.match(fs.readFileSync(await d.path(),'utf8'),/2027-01-08,240,211,\d+,\d,given away/)
+  assert.match(await text(p,'#say'),/^Saved\. Next Friday, keep \d cold\.$/);assert.match(await text(p,'#scene'),new RegExp(`Friday 8 January.*${ate+2} people came and 240 meals were ordered`,'s'));await check(p,'saved')
+  assert.match(await text(p,'#records'),/Fri 8 Jan/);assert((await text(p,'#records')).includes(String(ate+2)));assert.match(await text(p,'#records'),/(\d+) meals were never heated: \1 given away\./);const [d]=await Promise.all([p.waitForEvent('download'),p.click('[data-do=csv]')]);assert.match(fs.readFileSync(await d.path(),'utf8'),new RegExp(`2027-01-08,240,${ate+2},\\d+,\\d,given away`))
   await p.click('[data-do=erase]');await p.click('[data-do=erase]');assert.equal(await p.evaluate(()=>localStorage.length),0)
  },
  async safety(b,base){
@@ -85,7 +85,7 @@ const parts={
   const p=await b.page(390,844);await early(p,base,new Date(2027,0,8,11,58));await p.fill('#meals','240');await p.press('#meals','Tab');const [,at]=/if this phone stops, put all 5 cold trays in at 12:(\d\d)/.exec(await text(p,'.paper'));assert(+at>5&&+at<45,'the time for the paper: 12:'+at);await check(p,'paper')
   await p.evaluate(()=>{beeps=0;scrollTo(0,9999)});await p.clock.runFor(3*60000);assert.equal(await text(p,'#say'),'Are the doors open?');assert(await p.evaluate(()=>scrollY)<5,'the question is in sight');assert(await p.evaluate(()=>beeps)>=9,'it rings again and again');await check(p,'doors')
   await p.click('[data-do=off]');assert.equal(await text(p,'#say'),'Heat 19 trays. Keep 5 cold.');const quiet=await p.evaluate(()=>beeps);await p.clock.runFor(3*60000);assert.equal(await p.evaluate(()=>beeps),quiet,'no lunch today, no sound')
-  await doors(p);assert.match(await text(p,'#scene'),new RegExp('WasteLens adds 3 in 100 for meals that nobody taps\\. If this phone stops, put the cold trays in at 12:'+at))
+  await doors(p);assert.match(await text(p,'#scene'),new RegExp('WasteLens adds 3 for every 100\\. If this phone stops, put the cold trays in at 12:'+at))
   // The sound is off: the screen says that it cannot call, and offers the way back.
   await p.click('[data-do=sound]');assert.match(await text(p,'#why'),/The sound is off, so this screen cannot call you/);await check(p,'sound off');await p.click('#acts [data-do=loud]');assert.doesNotMatch(await text(p,'#why'),/The sound is off/)
   // "Not now" is not forever.
@@ -95,7 +95,20 @@ const parts={
   const q=await b.page(1280,800);await q.clock.install({time:new Date(await p.evaluate(()=>Date.now()))});await q.goto(base+'kitchen.html');const next=await p.locator('.taps li.todo button,.taps li.just button').first().getAttribute('data-group')
   await p.click(`[data-group="${next}"]`);await p.click('.picks [data-n="21"]');await wait(q,`[data-group="${next}"]`,'21 ate');await q.clock.runFor(2000);assert.match(await p.evaluate(()=>localStorage['wastelens.kitchen.3']),new RegExp(`"i":${next},"n":21`))
   // A tray that is due rings once, and the button is where the eyes are.
-  await p.evaluate(()=>beeps=0);await p.clock.runFor(16*60000);const due=p.locator('#acts [data-do=out]');if(await due.count()){assert.match(await due.innerText(),/hot and checked/);await due.click()}
+  await p.evaluate(()=>beeps=0);await p.clock.runFor(16*60000);const due=p.locator('#acts [data-do=out]');if(await due.count()){assert.match(await due.innerText(),/out and hot/);await due.click()}
+ },
+ async calm(b,base){
+  // An ordinary day. Every tray will probably be needed, so everything is heated and nobody has to touch the screen until lunch is over.
+  const p=await b.page(390,844),log=()=>p.evaluate(()=>JSON.parse(localStorage['wastelens.kitchen.3']).log.at(-1));await p.clock.install({time:new Date(2027,0,8,10,50)});await setUp(p,base);await p.fill('#meals','200');await p.press('#meals','Tab');assert.match(await text(p,'#why'),/that may not be enough\. Get your backup meals ready/);await p.fill('#meals','210');await p.press('#meals','Tab')
+  assert.equal(await text(p,'#say'),'Heat all 21 trays');assert.match(await text(p,'#why'),/every tray will probably be needed\. Nobody has to tap during lunch\. Put the first of 4 loads in at 11:00/);await check(p,'calm morning')
+  for(let i=0;i<4;i++){await p.clock.runFor((i?15:11)*60000);assert.match(await text(p,'#say'),/^Put \d trays in now$/);await p.click('[data-do=loaded]')}await p.clock.pauseAt(new Date(2027,0,8,11,58))
+  await p.evaluate(()=>beeps=0);await p.clock.runFor(4*60000);assert.equal(await p.getAttribute('body','data-phase'),'live','lunch opens by itself');assert.equal(await text(p,'#say'),'Nobody has to tap today');await check(p,'calm lunch')
+  await p.clock.runFor(75*60000);assert.equal(await p.evaluate(()=>beeps),0,'and it never rings');assert.equal(await text(p,'#say'),'How many hot meals are left?');await check(p,'calm end')
+  await p.click('[data-do=save]');assert.match(await text(p,'#oops'),/Write how many hot meals are left over/);await p.fill('#left','9');await p.press('#left','Tab');await p.click('[data-do=save]')
+  const r=await log();assert.equal(r.n,201);assert.equal(r.cold,0);assert.match(await text(p,'#scene'),/Every tray was heated.*Most days end like this\. The saving comes on quiet days/s);await check(p,'calm saved')
+  // The next Friday nobody writes anything down. On Monday the leftovers can still be typed in, and no number is made up.
+  await p.clock.pauseAt(new Date(2027,0,15,11,50));await p.reload();await p.clock.runFor(1500);await p.fill('#meals','210');await p.press('#meals','Tab');await p.clock.runFor(100*60000);assert.equal((await log()).date,'2027-01-08')
+  await p.clock.pauseAt(new Date(2027,0,18,9,0));await p.reload();await p.clock.runFor(1500);assert.match(await text(p,'#scene'),/How many hot meals were left over on Friday 15 January\?/);await check(p,'the calm lunch before');await p.fill('#owed','12');await p.press('#owed','Tab');assert.deepEqual([(await log()).date,(await log()).n],['2027-01-15',198])
  },
  async forgotten(b,base){
   // A lunch that was opened on Friday and never saved is still there on Monday, and it is over.
@@ -149,7 +162,7 @@ const parts={
  async card(b,base){
   // No phone in the kitchen: the same plan on paper.
   const p=await b.page(390,844);await early(p,base,new Date(2027,0,8,10,55));await p.fill('#meals','240');await p.press('#meals','Tab');await p.click('[data-do=card]');assert.match(await text(p,'.card'),/Heat 19 trays before the doors open\. Keep 5 cold/);assert.equal(await p.$$eval('.card tr',r=>r.length),11);assert.equal(await p.$$eval('.card tr:nth-child(2) td',r=>r.length),6);await check(p,'paper card')
-  await p.emulateMedia({media:'print'});assert.equal(await p.locator('header').isVisible(),false);assert(await p.locator('.card table').isVisible());await p.emulateMedia({media:'screen'});await p.click('[data-do=nocard]');assert.equal(await p.locator('.card').count(),0)
+  await p.emulateMedia({media:'print'});assert.equal(await p.locator('header').isVisible(),false);assert(await p.locator('.card table').isVisible());assert.equal((await p.pdf({format:'A4'})).toString('latin1').match(/\/Type\s*\/Page[^s]/g).length,1,'the card fits on one sheet');await p.emulateMedia({media:'screen'});await p.click('[data-do=nocard]');assert.equal(await p.locator('.card').count(),0)
   // The next morning WasteLens asks how many ate, and plans with it.
   await p.click('[data-do=card]');await p.clock.pauseAt(new Date(2027,0,15,9,0));await p.reload();await p.clock.runFor(1500);assert.match(await text(p,'#scene'),/How many people ate on Friday 8 January\?/);await check(p,'the lunch before');await p.fill('#owed','187');await p.press('#owed','Tab')
   assert.doesNotMatch(await text(p,'#scene'),/How many people ate on/);assert.match(await text(p,'#records'),/Fri 8 Jan\s+187\s+typed in/);assert.match(await text(p,'#why'),/last 8 Fridays fed 187 to 221/)
@@ -167,13 +180,13 @@ const parts={
   await p.locator('[data-group="19"]').scrollIntoViewIfNeeded();const say=await p.locator('#say').boundingBox();assert(say&&say.y>=0&&say.y+say.height<=844,'the instruction left the screen');await p.click('[data-group="19"]');await check(p,'twenty classes')
  },
  async practice(b,base){
-  const p=await b.page(1280,800);await p.clock.install({time:new Date(2027,0,8,20,15)});await p.goto(base+'kitchen.html');await p.click('[data-do=practise]');assert.match(await text(p,'.rules'),/fridge/);await check(p,'practice');await p.click('[data-do=open]');let called=0,counted=0
+  const p=await b.page(1280,800);await p.clock.install({time:new Date(2027,0,8,20,15)});await p.goto(base+'kitchen.html');await p.click('[data-do=practise]');assert.equal(await text(p,'#say'),'Heat 15 trays. Keep 9 cold.');assert.match(await text(p,'#why'),/2 groups are away today/);assert.match(await text(p,'.rules'),/fridge/);await check(p,'practice');await p.click('[data-do=open]');let called=0,counted=0
   for(let s=0;s<90;s++){
    await p.clock.runFor(1000);const j=p.locator('.just button').first();if(await j.count())await j.click()
    const hint=p.locator('.picks .hint');if(await hint.count()){if(!counted){const at=await text(p,'#now');await p.clock.runFor(3000);assert.equal(await text(p,'#now'),at,'the clock waits for the number');await check(p,'practice count')}counted++;await hint.click()}
    if(await p.isVisible('[data-do=in]')){called++;await p.click('[data-do=in]')}if(s===30){await p.click('[data-do=undo]');await check(p,'practice during lunch')}
   }
-  assert(counted>=3,'the first three groups are counted by hand: '+counted);assert(called>0);assert.match(await text(p,'#why'),/208 people ate/);assert.equal(await p.evaluate(()=>localStorage.length),0,'practice saves nothing');await p.click('[data-do=leave]');assert.equal(await text(p,'#say'),'Try it before you set it up')
+  assert(counted>=3,'the first three groups are counted by hand: '+counted);assert(called>0);assert.match(await text(p,'#say'),/^5 trays stayed cold$/);assert.match(await text(p,'#why'),/169 people ate\. 21 hot meals are left over\. With every tray heated it would be 71\./);assert.equal(await p.evaluate(()=>localStorage.length),0,'practice saves nothing');await p.click('[data-do=leave]');assert.equal(await text(p,'#say'),'Try it before you set it up')
  },
  async proof(b,base){
   const p=await b.page(1280,800);await p.goto(base+'proof.html');await check(p,'proof');const main=await p.evaluate(()=>RESULTS.main.every),n=x=>x.toLocaleString('en')

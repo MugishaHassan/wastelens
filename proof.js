@@ -32,10 +32,12 @@
     live: 'WasteLens on a phone',
     best: 'If the cook knew the number',
   };
+  // On how many of the days somebody has to count the people.
+  const days = t => 'days' in t ? percent(t.days, main.lunches).toFixed(0) + '%' : 'none';
   const wayLine = k => `<tr${k === 'live' || k === 'card' ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
-    <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td></tr>`;
-  $('#ways').innerHTML = `<caption>The main test, six ways. The last five keep the same trays cold at the start.</caption>
-    <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th></tr></thead>
+    <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
+  $('#ways').innerHTML = `<caption>The main test, six ways. All of them start with the same guess from past lunches.</caption>
+    <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
     <tbody>${Object.keys(WAYS).map(wayLine).join('')}</tbody>`;
 
   // Other kitchens, and the main test when things go wrong. The names are those in tests/nantes-run.cjs.
@@ -81,7 +83,7 @@
     return `<tr><th scope="row">${cases[n]}</th>${cells.join('')}</tr>`;
   }).join('');
   $('#cases').innerHTML = `<caption>Compared with heating everything first. "Without" is how many more people in every million found no meal left.
-      All three ways heat the same trays before lunch.</caption>
+</caption>
     <thead><tr><td></td>${rivals.map(r => `<th scope="colgroup" colspan="2">${RIVALS[r]}</th>`).join('')}</tr>
       <tr><th scope="col">Kitchen</th>${rivals.map(() => '<th scope="col">Left<span> over</span></th><th scope="col">Without</th>').join('')}</tr></thead>
     <tbody>${lines(KITCHENS)}
@@ -128,7 +130,8 @@
     if (t.lunches)
       text = `Heating everything first left ${num(t.all.left)} meals over. WasteLens left ${num(t.live.left)}, ${fewer(t).toFixed(1)}% fewer,`
         + ` and ${num(extra(t, 'live'))} more people of ${num(t.eaten)} found no meal.`
-        + ` With a pencil it was ${num(t.recount.left)}, and ${num(extra(t, 'recount'))}.`;
+        + ` The cook had to tap on ${percent(t.live.days, t.lunches).toFixed(0)}% of the days.`
+        + ` With a pencil it was ${num(t.recount.left)} meals, ${num(extra(t, 'recount'))} people and ${percent(t.recount.days, t.lunches).toFixed(0)}% of the days.`;
     if (done && standard()) {
       const same = t.lunches === main.lunches && ['live', 'recount'].every(r => t[r].left === main[r].left && t[r].short === main[r].short);
       text += same ? ' This matches the published result exactly.' : ' This does not match the published result. Please report it.';

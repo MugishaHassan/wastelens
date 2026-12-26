@@ -31,26 +31,28 @@ const Stage = (() => {
   };
 
   // The first call, before the doors open.
-  // past: earlier lunches, {n, meals}. more: today's order is bigger than theirs, so more people are expected.
-  function first(k, past, p, who = 'lunches') {
+  // past: earlier lunches, {n, meals}. away: how many groups are away. more: today's order is bigger than theirs, so more people are expected.
+  function first(k, past, p, who = 'lunches', away = 0, group = ['group', 'groups']) {
     const hot = Math.ceil(p.first / k.tray);
     const counts = past.map(r => r.n);
     const low = Math.min(...counts);
     const high = Math.max(...counts);
     const more = past.length && Math.min(...StageLive.expect(past, k.meals)) > low;
-    const fed = `Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more ? ', and more meals are ordered today' : ''}.`;
+    const gone = away ? ` ${many(away, ...group)} ${away === 1 ? 'is' : 'are'} away today.` : '';
+    const fed = `Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more ? ', and more meals are ordered today' : ''}.${gone}`;
     if (p.cold)
       return {
         tone: 'cold',
         title: `Heat ${many(hot, 'tray')}. Keep ${num(p.cold)} cold.`,
-        why: `${fed} So ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
+        why: `${fed} So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
       };
     const why = {
       new: 'WasteLens holds nothing back until it knows 5 past lunches.',
       slow: 'A tray takes too long to heat once this lunch has started.',
       big: 'There are too few trays to hold one back.',
     };
-    return { tone: 'hot', title: `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray is almost sure to be needed.' };
+    return { tone: 'hot', title: `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray will probably be needed'
+      + (p.tight ? ', and that may not be enough. Get your backup meals ready.' : '. Nobody has to tap during lunch.') };
   }
 
   // The call during lunch. c comes from Live.ask.
@@ -92,7 +94,7 @@ const Stage = (() => {
         done: true,
       };
     if (c.say === 'none')
-      return { tone: 'cold', title: 'All trays are in', why: 'Nothing is left to decide.', done: true };
+      return { tone: 'cold', title: 'All trays are in', why: 'You can stop tapping. Nothing is left to decide.', done: true };
     return c.want
       ? {
         tone: 'cold',
@@ -102,6 +104,9 @@ const Stage = (() => {
       }
       : { tone: 'cold', title: 'Wait', why: 'What is hot looks like enough. The next class will tell.' };
   }
+
+  // One field of the paper card.
+  const limit = n => n == null ? 'too late' : n === Infinity ? 'keep cold' : n < 0 ? 'now' : `over ${num(n)}`;
 
   // Every tray of the day, in the order they are used. The odd-sized one is heated first.
   function trays(meals, tray, held) {
@@ -222,12 +227,14 @@ const Stage = (() => {
       }
     }
     catch {}
-    navigator.vibrate?.([250, 120, 250, 120, 500]);
+    // Browsers refuse this until somebody has touched the page.
+    if (navigator.userActivation?.hasBeenActive ?? true)
+      navigator.vibrate?.([250, 120, 250, 120, 500]);
   }
 
   // A browser stays silent until somebody has touched the page.
   const heard = () => audio?.state === 'running';
-  return { $, clock, num, many, dayName, longDate, school, first, words, trays, paint, chart, ring, unlock, heard };
+  return { $, clock, num, many, dayName, longDate, school, first, words, limit, trays, paint, chart, ring, unlock, heard };
 })();
 if (typeof module !== 'undefined')
   module.exports = Stage;

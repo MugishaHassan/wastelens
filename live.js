@@ -7,12 +7,17 @@ const Live = (() => {
   const RULE = Object.freeze({
     recent: 8, // earlier lunches to learn from, same weekday when possible
     least: 5, // with fewer lunches than this, heat everything as usual. The same number is needed to look at one weekday only
+    lately: 3, // the last lunches on any weekday count too: illness, sun and school trips last for days
+    twice: 2, // each of those counts as much as two lunches on the same weekday
+    near: 12, // but only if it was at most this many days ago
+    odds: .3, // and never as more than this far from the usual number
     strange: .5, // a lunch with less than this share of the usual people was a strike or a trip, not a quiet day
     order: .05, // ignore a change in the meals ordered up to this size
     spread: .09, // how far today may drift from a recent lunch
     odd: .1, // share of lunches that look like nothing recent: a trip, a virus, a match
     vary: .12, // how much a class differs from its usual size on the day
-    care: 10, // one person without food counts as much as ten meals left over
+    watch: .55, // on a day when even the last tray is more likely than this to be needed, heat everything and leave the cook alone
+    care: 20, // rather heat this many meals for nothing than send one person away
     certain: .85, // heat a tray without waiting once it is this likely to be needed
     pair: 2, // two or more at a time, so that the cook is not called for every single tray
     sure: .9, // plan for a fairly busy lunch when working out when food runs out
@@ -25,6 +30,7 @@ const Live = (() => {
     ahead: 1.5, // the paper card looks this many groups ahead
     most: .4
   }); // never hold back more than this share of the meals
+  const REACH = 1.5; // the line is never this many times as long as usual
   const day = d => new Date(d + 'T12:00:00Z').getUTCDay();
   const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
   const normal = rows => {
@@ -40,12 +46,25 @@ const Live = (() => {
     return normal(same.length >= RULE.least ? same : prior);
   }
 
+  // How far the last lunches were from what was expected of them: -.1 is a tenth quieter. off: that number for one lunch.
+  const off = (n, usual) => Math.max(-RULE.odds, Math.min(RULE.odds, n / middle(usual) - 1));
+  function lately(log, date) {
+    const from = Date.parse(date) - RULE.near * 864e5;
+    return log.filter(r => r.date < date && Date.parse(r.date) >= from).sort((a, b) => a.date < b.date ? -1 : 1).slice(-RULE.lately)
+      .map(r => [r, recent(log, r.date)]).filter(([, past]) => past.length).map(([r, past]) => off(r.n, expect(past, r.meals)));
+  }
+
   // How many to expect after each of those lunches. More meals ordered than on that day means more people are coming, so its count
   // grows with the order. Never the other way round. Where nobody wrote the old order down, it was at most a fifth above the busiest day.
-  function expect(rows, meals) {
+  // days: how far off the last lunches were. After quiet days today is often quiet too, but a normal day is always possible. So they do
+  // not move the forecast. They are added to it, as lunches like the last ones.
+  function expect(rows, meals, days = []) {
     const top = 1.2 * Math.max(0, ...rows.map(r => r.n));
-    return rows.map(r => Math.round(r.n * Math.max(1, meals / (r.meals || top) / (1 + RULE.order))));
+    const counts = rows.map(r => Math.round(r.n * Math.max(1, (meals || 0) / (r.meals || top) / (1 + RULE.order))));
+    const more = rows.length ? days.map(x => Math.round(middle(counts) * (1 + x))) : [];
+    return [...counts, ...Array(RULE.twice).fill(more).flat()];
   }
+  const forecast = (log, date, meals) => expect(recent(log, date), meals, lately(log, date));
 
   // How likely each final count is before anyone arrives. here: share of the school that is in today.
   function prior(counts, here = 1) {
@@ -114,7 +133,7 @@ const Live = (() => {
     return q;
   };
 
-  // Cold trays worth heating: each must be expected to feed people more than it wastes, ten to one.
+  // Cold trays worth heating: the people each will probably feed, times care, against the meals it will probably waste.
   function wanted(v, supply, tray, most) {
     let k = 0;
     for (; k < most; k++) {
@@ -144,16 +163,20 @@ const Live = (() => {
     return Math.max(k.open, Math.floor(Math.min(end, out - slow(k) - spare(k))));
   }
 
-  function plan(k, counts, here = 1) {
+  // Most days the order fits, and holding trays back could save a few meals at most. Then nothing is held back, and nobody has to watch
+  // the line. A kitchen that watches it every day passes watch = 1.
+  function plan(k, counts, here = 1, watch = RULE.watch) {
     if (!counts.length)
       return { first: k.meals, cold: 0, why: 'new' };
     const v = look(prior(counts, here));
     const slots = loads(k, k.open);
     const most = Math.min(slots * k.oven, Math.floor(k.meals * RULE.most / k.tray));
     let cold = 0;
-    while (cold < most && chance(v, k.meals - (cold + 1) * k.tray) < RULE.certain)
-      cold++;
-    return { first: k.meals - cold * k.tray, cold, why: cold ? 'line' : !slots ? 'slow' : !most ? 'big' : 'sure' };
+    if (chance(v, k.meals - k.tray) < watch)
+      while (cold < most && chance(v, k.meals - (cold + 1) * k.tray) < RULE.certain)
+        cold++;
+    // tight: more people may come than there are meals. Heating cannot help then.
+    return { first: k.meals - cold * k.tray, cold, tight: chance(v, k.meals) >= .5, why: cold ? 'line' : !slots ? 'slow' : !most ? 'big' : 'sure' };
   }
 
   // Each cold tray has its own last safe minute. s: now, seen, share (part that has eaten), cooked (trays in the oven included),
@@ -284,6 +307,7 @@ const Live = (() => {
   // The same rule on paper, for a kitchen without a phone. For every group and every cold tray: how many people may have eaten by then
   // before that tray has to go in. It is worked out before lunch, as if the groups came evenly, and looks a little further ahead than the
   // next group, because nobody can see the clock on paper. cold: the trays kept cold, if the cook changed the plan.
+  // A limit is a number of people, null when it is too late for that tray, or Infinity when no line could be that long yet.
   function card(k, counts, classes, cold, margin = RULE.ahead) {
     const here = classes.filter(c => c.state !== 'away');
     const all = classes.reduce((a, c) => a + c.size, 0);
@@ -302,6 +326,7 @@ const Live = (() => {
     let start = 0;
     while (start < p.cold && call(k, look(before), early(start), gap * margin).n > 0)
       start++;
+    const usual = look(before).likely;
     let been = 0;
     const rows = here.map((c, i) => {
       been += c.size;
@@ -333,8 +358,17 @@ const Live = (() => {
         }
         limits.push(low - 1);
       }
-      return { name: c.name, size: c.size, limits };
+      return { name: c.name, size: c.size, limits, most: REACH * share * usual };
     });
+    // People who have eaten stay counted, so a tray that would go in one group later may as well go in now. Then no column ever falls.
+    for (let j = 0; j < p.cold; j++) {
+      let next = Infinity;
+      for (let i = rows.length - 1; i >= 0; i--)
+        if (rows[i].limits[j] != null) {
+          next = Math.min(next, rows[i].limits[j]);
+          rows[i].limits[j] = next > rows[i].most ? Infinity : next;
+        }
+    }
     return { ...p, start, rows };
   }
   return {
@@ -342,7 +376,10 @@ const Live = (() => {
     middle,
     normal,
     recent,
+    off,
+    lately,
     expect,
+    forecast,
     prior,
     look,
     chance,

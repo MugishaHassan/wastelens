@@ -17,11 +17,20 @@ const Kitchen = (() => {
     vary: set.swing ?? SHY,
   });
 
+  // How many may come, after the past lunches. It is worked out once for each day, because the screen asks for it every second.
+  const known = new WeakMap();
+  function counts(log, day) {
+    const key = [log.length, day.date, day.meals].join();
+    if (known.get(log)?.key !== key)
+      known.set(log, { key, counts: KL.forecast(log, day.date, day.meals) });
+    return known.get(log).counts;
+  }
+
   const plan = (set, log, day) => {
     const p = KL.progress(progress(set, day.events));
     const past = KL.recent(log, day.date);
     const k = hours(set, day);
-    const r = KL.plan(k, KL.expect(past, day.meals), p.here);
+    const r = KL.plan(k, counts(log, day), p.here);
     // When the first load must go in, so that every tray heated before lunch is hot when the doors open.
     // hotBy: trays that can be hot by a minute if the first load goes in at another one.
     return {
@@ -58,7 +67,7 @@ const Kitchen = (() => {
   }
 
   // The minute for all cold trays if the phone stops. day.cold: the trays held back.
-  const alone = (set, log, day) => KL.alone(hours(set, day), day.cold, KL.expect(KL.recent(log, day.date), day.meals));
+  const alone = (set, log, day) => KL.alone(hours(set, day), day.cold, counts(log, day));
   // Meals served that nobody tapped, for each one tapped: second helpings, dropped plates, missed children. Learned from the last lunches
   // at which every group was counted and somebody also counted the hot meals left over. null: not known yet.
   const ENOUGH = 3;
@@ -112,7 +121,7 @@ const Kitchen = (() => {
     const oven = loads.filter(l => !isOut(l));
     const cold = day.cold - loads.length;
     const cooked = k.meals - cold * k.tray;
-    const counts = KL.expect(KL.recent(log, day.date), day.meals);
+    const past = counts(log, day);
     const out = {
       k,
       took,
@@ -122,11 +131,11 @@ const Kitchen = (() => {
       cold,
       cooked,
       ready: cooked - oven.length * k.tray,
-      counts,
+      counts: past,
       up,
       room: cold > 0 && oven.length < k.oven && now + k.cook <= k.close - 1,
     };
-    if (!counts.length) {
+    if (!past.length) {
       const p = KL.progress(groups, k, now);
       const ate = groups.reduce((a, g) => a + (g.state === 'done' ? g.n ?? g.size : 0), 0);
       return {
@@ -139,7 +148,7 @@ const Kitchen = (() => {
         call: { say: cold ? 'wait' : 'none', want: 0, n: 0 },
       };
     }
-    const { p, view, call } = KL.now(k, counts, groups, {
+    const { p, view, call } = KL.now(k, past, groups, {
       now,
       cooked,
       cold,
@@ -179,7 +188,9 @@ const Kitchen = (() => {
     const came = m.groups.reduce((a, g) => a + (g.state === 'away' ? 0 : g.state === 'done' ? g.n ?? g.size : g.size), 0);
     const left = day.left ?? Math.max(0, m.cooked - Math.round(came * (1 + (learned(log) ?? 0))));
     const ate = m.cooked - left;
-    const dry = day.dry ?? Math.max(0, came - m.cooked);
+    // Nobody is said to have gone without on a guess, or while hot food was left.
+    const known = m.groups.reduce((a, g) => a + (g.state === 'done' ? g.n ?? 0 : 0), 0);
+    const dry = day.dry ?? (left ? 0 : Math.max(0, known - m.cooked));
     const told = day.left != null && !guessed.length && !dry && came > 0;
     // Fewer meals gone than were tapped, by about as many as the cold trays hold: the cold trays were probably counted too.
     const mixed = told && !day.sure && m.cold > 0 && came - ate >= .5 * m.cold * set.tray && left >= m.cold * set.tray;
@@ -228,7 +239,7 @@ const Kitchen = (() => {
   // When the cook heats more or fewer trays first than planned, the card starts from there.
   function card(set, log, day) {
     const k = { ...hours(set, day), lost: learned(log) ?? KL.RULE.lost };
-    const c = KL.card(k, KL.expect(KL.recent(log, day.date), day.meals), progress(set, day.events), day.cold);
+    const c = KL.card(k, counts(log, day), progress(set, day.events), day.cold);
     return { ...c, last: Math.floor(k.close - (k.spare ?? KL.RULE.spare) - k.cook) };
   }
 
@@ -248,14 +259,18 @@ const Kitchen = (() => {
     return counts.map((n, i) => ({ date: new Date(t - (counts.length - i) * 7 * 864e5).toISOString().slice(0, 10), n, typed: true }));
   }
 
-  // "Class 1, 22" on each line. Returns {groups} or {line}: the first line that cannot be read.
+  // "Class 1, 22" on each line. Returns {groups}, or {line}: the first line that cannot be read, or {fixed}: the text with commas put in,
+  // which somebody has to look at first.
   function readGroups(text) {
     const groups = [];
-    for (const raw of text.split('\n')) {
-      const line = raw.trim();
-      if (!line)
-        continue;
-      const m = /^(.*?)\s*[,;:\t]\s*(\d{1,4})$/.exec(line);
+    const bare = /^(.*\S)\s+(\d{1,4})$/, comma = /^(.*?)\s*[,;:\t]\s*(\d{1,4})$/;
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    // "Class 1", "Class 2", "Class 3" are names without a number of people. No number there is larger than the list is long.
+    const loose = lines.filter(l => !comma.test(l));
+    if (loose.length && loose.every(l => bare.test(l)) && loose.some(l => +bare.exec(l)[2] > lines.length))
+      return { fixed: lines.map(l => comma.test(l) ? l : l.replace(bare, '$1, $2')).join('\n') };
+    for (const line of lines) {
+      const m = comma.exec(line);
       if (!m || !+m[2])
         return { line };
       groups.push({ name: m[1] || 'Group ' + (groups.length + 1), size: +m[2] });

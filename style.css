@@ -93,6 +93,10 @@ nav a[aria-current]{border-color:var(--ink)}
 .way p{position:relative}
 .way p span{position:absolute;right:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .way .bad b{color:#fff;background:var(--hot);padding:0 .35rem;border-radius:3px}
+/* People who wait for food. Ten figures at most. */
+.folk{--n:0;position:absolute;right:0;top:calc(100% + .2rem);height:1.15rem;width:calc(var(--n)*.66rem);background:var(--hot);-webkit-mask:var(--person) 0 0/.66rem 1.15rem repeat-x;mask:var(--person) 0 0/.66rem 1.15rem repeat-x;--person:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 21'%3E%3Ccircle cx='6' cy='4.4' r='3.6'/%3E%3Cpath d='M1.2 21v-6.6a4.8 4.8 0 0 1 9.6 0V21z'/%3E%3C/svg%3E")}
+.tag small{display:inline-block;margin-left:.6rem;font-size:.95rem;font-weight:400;color:var(--ink)}
+.tag small:empty{display:none}
 .trays{display:grid;grid-template-columns:repeat(var(--n,38),minmax(0,1fr));gap:4px;padding-top:5px}
 .trays li,.k{position:relative;display:block;height:2.1rem;border:2px solid var(--grey);border-top:0;border-radius:0 0 6px 6px;background:var(--tile)}
 .trays li i{position:absolute;inset:auto 0 0;height:var(--fill,100%);background:var(--hot);border-radius:0 0 3px 3px;transition:height .3s linear}
@@ -291,6 +295,9 @@ code{font-size:.92em}
  .way .trays li,.way.live .trays li{height:1.75rem}
  .way p{text-align:left;display:flex;gap:.45rem;align-items:baseline}
  .way p b{font-size:1.5rem}
+ .folk{position:static;flex:none;align-self:center}
+ .tag small{display:block;margin:.1rem 0 .2rem}
+ .tag small:empty{display:none}
  .way p span{position:static;width:auto;height:auto;clip-path:none;font-size:.92rem;line-height:1.2;color:var(--soft)}
  .dayhead{grid-template-columns:5.6rem minmax(0,1fr) 3.7rem 4.1rem;gap:.4rem}
  .dayhead{font-size:.78rem}
@@ -326,10 +333,10 @@ code{font-size:.92em}
 .sheetcard .pen{color:var(--cold);font:italic 600 1.15rem/1.2 var(--body)}
 .sheetcard .goes{background:var(--hot);color:#fff;font-weight:600}
 .picks input{width:5.2rem}
+/* Only the paper card, on one sheet. */
 @media print{
- body *{visibility:hidden}
- .card,.card *{visibility:visible}
- .card{position:absolute;inset:0;box-shadow:none;margin:0}
+ .sheet>:not(main),.sheet main>:not(.lunch),.sheet .lunch>:not(.scene),.sheet .scene>:not(.card),.noprint{display:none}
+ .sheet main,.sheet .lunch,.sheet .scene{display:block;margin:0;padding:0}
+ .card{box-shadow:none;margin:0;padding:0}
  .card .scroll{overflow:visible}
- .noprint{display:none}
 }

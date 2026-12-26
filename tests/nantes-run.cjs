@@ -24,10 +24,9 @@ if(process.send&&args[3]){
 // The same lunch twice: the replay, and the code behind My kitchen with someone tapping. Returns both lists of minutes when a tray went in.
 function same(x,kitchen,o){
  const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,open:k.open,cold:r.held,checked:k.open,events:[]}
- const set={...k,swing:Live.RULE.vary,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))},back=(days,r)=>({date:new Date(Date.parse(x.date+'T12:00:00Z')-days*864e5).toISOString().slice(0,10),...r})
+ const set={...k,swing:Live.RULE.vary,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))}
  // My kitchen gets the lunches as they were, strikes included, and has to leave those out itself.
- // Fewer than five on this weekday: the city's record also holds other weekdays, which My kitchen then leaves out.
- const rows=x.rows.slice(Math.max(0,x.upto-30),x.upto),log=[...rows.length<5?[1,2,3,4,5].map(i=>back(300+7*i,{n:1})):[],...rows.map((r,i)=>back((rows.length-i)*7,{...r,tapped:r.n,missed:0}))];const into=[],answer=o.answer??Trial.USUAL.answer
+ const log=x.all.slice(0,x.upto).map(r=>({date:Trial.iso(r.d),n:r.n,meals:r.meals,tapped:r.n,missed:0}));const into=[],answer=o.answer??Trial.USUAL.answer
  line.sizes.forEach((n,i)=>{if(!n)day.events.push({t:k.open-1,k:'away',i})})
  while(!r.over){
   const was=r.done;r.step();const now=r.now
@@ -52,7 +51,7 @@ async function main(){
   return process.exitCode=t.differ?1:0
  }
  if(args[0]==='year'){
-  const lunches=Trial.lunches(data).filter(x=>x.name===args[1]&&x.year===+args[2]&&!x.strike).map(({name,date,meals,n,past,usual})=>({name,date,meals,n,usual,past})).map(x=>({...x,is:Trial.brief(x)}))
+  const lunches=Trial.lunches(data).filter(x=>x.name===args[1]&&x.year===+args[2]&&!x.strike).map(({name,date,meals,n,past,usual,lately})=>({name,date,meals,n,usual,lately,past:past.map(({n,meals})=>({n,meals}))})).map(x=>({...x,is:Trial.brief(x)}))
   return fs.writeFileSync(path.join(__dirname,'../data/replay.js'),'// One school year at one canteen, taken out of nantes.js so that the first page opens fast. is: how the lunch ended, worked out by Trial.brief.\nconst REPLAY='+JSON.stringify({name:args[1],first:args[3],others:Trial.others(lunches.find(x=>x.date===args[3]),1000),lunches})+'\nif(typeof module!=="undefined")module.exports=REPLAY\n')
  }
  if(args[0]==='check'){

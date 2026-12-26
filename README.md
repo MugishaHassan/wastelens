@@ -1,10 +1,10 @@
 # WasteLens
 
-Tells a canteen cook which trays to heat now and which to keep cold, so spare food is only heated when the lunch line needs it.
+Keep the spare food. Just don't heat it yet. WasteLens tells a canteen cook which trays can stay cold, and rings at the last safe minute if one is needed after all.
 
 **Try it:** https://mugishahassan.github.io/wastelens/
 
-A canteen has to order spare meals, because running out is worse than waste. But once a chilled tray has been heated, it cannot go back in the fridge. WasteLens heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
+A cook who is afraid of running out heats everything. But once a chilled tray has been heated, it cannot go back in the fridge. On most days every tray will probably be needed, and WasteLens says so before lunch: nobody has to tap. On a quiet day it heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
 
 | Page | What it does |
 |---|---|
@@ -16,15 +16,15 @@ A canteen has to order spare meals, because running out is worse than waste. But
 
 The city of Nantes in France publishes how many meals each school canteen ordered and how many people ate, every day since 2011. Each lunch was replayed minute by minute with the same rule the kitchen page uses.
 
-| On 39,091 lunches | Hot meals left over | More people without a meal |
-|---|---:|---:|
-| Heat everything first | 388,232 | none |
-| By eye: heat more when it looks low | 215,526 | 43,574 |
-| A sum with a pencil after each class | 298,050 | 88 |
-| WasteLens on paper | 291,126 | 54 |
-| **WasteLens on a phone** | **281,616** | **104** |
+| On 39,091 lunches | Hot meals left over | More people without a meal | Days when somebody has to count |
+|---|---:|---:|---:|
+| Heat everything first | 388,232 | none | none |
+| By eye: heat more when it looks low | 209,470 | 44,638 | none |
+| A sum with a pencil after each class | 293,941 | 89 | 92% |
+| WasteLens on paper | 304,043 | 11 | 39% |
+| **WasteLens on a phone** | **297,414** | **12** | **39%** |
 
-So WasteLens left 27.5% fewer hot meals over (22.5% without the two Covid years), and 15 more people in every million found no meal. On 88% of the days every tray went in the oven in the end and nothing changed. The saving comes from the quiet days.
+So WasteLens left 23.4% fewer hot meals over (18.1% without the two Covid years), and 2 more people in every million found no meal. On 61% of the days the cook had nothing to tap. The saving comes from the other days.
 
 **The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more.
 
@@ -46,9 +46,9 @@ node tests/screen-test.cjs          # the pages in Chrome: a whole lunch, offlin
 
 ## How it decides
 
-1. **Before lunch** it takes the last 8 lunches on the same weekday, heats every tray that is at least 85% likely to be needed and keeps the rest cold. If more meals are ordered than on those days, it expects more people. A strike or a trip, when less than half the usual number came, does not count as a quiet day. It never holds back more than 40% of the food or more than the oven can still heat. With fewer than 5 past lunches it holds nothing back.
+1. **Before lunch** it takes the last 8 lunches on the same weekday and the last 3 lunches on any day. If even the last tray will probably be needed, everything is heated and nobody has to tap. Otherwise it heats every tray that is at least 85% likely to be needed and keeps the rest cold. If more meals are ordered than on those days, it expects more people. A strike or a trip, when less than half the usual number came, does not count as a quiet day. It never holds back more than 40% of the food or more than the oven can still heat. With fewer than 5 past lunches it holds nothing back.
 2. **During lunch** it corrects the odds after each class, using Bayes' rule. When two more trays have become 85% likely, they go in at once.
-3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in if somebody will probably need it. One person without food counts as much as ten meals left over.
+3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in if somebody will probably need it. It would rather heat 20 meals for nothing than send one person away.
 4. **The call stays** on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.
 5. **After lunch it learns** how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.
 6. **The paper card** is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.
