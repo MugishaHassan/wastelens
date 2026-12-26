@@ -5,8 +5,8 @@ const set={tray:10,cook:15,oven:3,open:720,close:795,groups:Array.from({length:1
 const date='2026-12-25',typed=Kitchen.backdate([212,205,221,198,216,209,214,203],date),log=typed.map(r=>({...r,tapped:r.n,missed:0}))
 assert.equal(log.length,8);assert.equal(log[7].date,'2026-12-18');assert.deepEqual(Live.recent(log,date).map(r=>r.n),[212,205,221,198,216,209,214,203])
 // A cook who does what the panel says, some minutes after the call. ate(i): how many of group i eat, null when tapped but not counted, undefined when nobody taps.
-function lunch({meals=240,ate,slow=0,tapOut=true,answer=2,s=set,l=log,asleep=()=>false}){
- const day={date,meals,open:s.open,events:[]},p=Kitchen.plan(s,l,day);day.cold=p.cold;let i=0,calls=0,up=0
+function lunch({meals=240,ate,slow=0,tapOut=true,answer=2,s=set,l=log,asleep=()=>false,says}){
+ const day={date,meals,open:s.open,events:[],...says==null?{}:{slow:says}},p=Kitchen.plan(s,l,day);day.cold=p.cold;let i=0,calls=0,up=0
  for(let now=s.open;now<s.close;now+=.5){
   while(i<s.groups.length&&now>=s.open+(i+1)*(s.close-s.open-4)/s.groups.length){const n=ate(i);if(n!==undefined)day.events.push({t:now,k:'ate',i,n});i++}
   if(asleep(now))continue
@@ -28,7 +28,10 @@ const noOut=lunch({ate:()=>24,tapOut:false});assert.equal(noOut.end.cooked,240,'
 {const all={date,meals:240,open:720,cold:0,events:set.groups.map((g,i)=>({t:721+i,k:'ate',i,n:22}))};assert.equal(Kitchen.finish(set,log,all).left,20)
  const inOven={...all,cold:3,events:[{t:721,k:'in',n:3},...all.events]};assert.equal(Kitchen.finish(set,log,inOven).left,20,'trays that were never tapped out still count as left over')
  assert.equal(Kitchen.finish(set,log,{...all,left:40}).ate,200);assert.equal(Kitchen.finish(set,log,{...all,left:40,dry:3}).row.n,203)}
-const slow=lunch({ate:()=>24,slow:6});assert.equal(slow.end.k.cook,21,'a slow tray is learned');assert.equal(slow.done.cook,21);assert(slow.end.cooked>=220)
+const slow=lunch({ate:()=>24,slow:6,says:true});assert.equal(slow.end.k.cook,21,'a slow tray is learned');
+// Six minutes late can also be a late tap. Until somebody says which, five of them count. After "I tapped late", none.
+{const ask=lunch({ate:()=>24,slow:6}),quick=lunch({ate:()=>24,slow:6,says:false}),bit=lunch({ate:()=>24,slow:4});assert(ask.end.doubt);assert.equal(ask.end.k.cook,20);assert(!quick.end.doubt);assert.equal(quick.end.k.cook,15);assert(!bit.end.doubt);assert.equal(bit.end.k.cook,19,'a few minutes are learned without asking')}
+assert.equal(slow.done.cook,21);assert(slow.end.cooked>=220)
 const fresh=lunch({ate:()=>12,l:log.slice(0,4)});assert.equal(fresh.plan.cold,0,'with 4 past lunches nothing is held back');assert.equal(fresh.end.cooked,240)
 const longCook=lunch({ate:()=>21,s:{...set,cook:70}});assert.equal(longCook.plan.cold,0,'a tray slower than lunch is never held back')
 const away={date,meals:240,events:[{t:0,k:'away',i:0},{t:0,k:'away',i:1}]};assert(Kitchen.plan(set,log,away).cold>Kitchen.plan(set,log,{...away,events:[]}).cold,'two classes away: hold more back')
@@ -73,4 +76,17 @@ assert.match(Kitchen.csv([{date,meals:240,n:211,left:9,cold:2}]),/2026-12-25,240
  const read=n=>{let eaten=0,trays=0;for(const r of c.rows){eaten+=n;while(trays<5&&r.limits[trays]!=null&&eaten>r.limits[trays])trays++}return trays};assert.equal(read(15),0,'a quiet day');assert(190+10*read(23)>=230,'a full day is fed: '+read(23));assert(read(21)<=read(23))
  assert.deepEqual(Kitchen.card(set,typed,{...day,cold:0}).rows,[]);assert.deepEqual(Kitchen.card(set,[],{...day,cold:3}).rows,[],'no card without past lunches');assert.equal(c.start,0)
  const few={...set,cook:45,groups:set.groups.slice(0,3).map(g=>({...g,size:70}))};assert.equal(Kitchen.card(few,typed,{...day,cold:3}).start,3,'a slow oven and three big groups: nobody could decide in time')}
+// A load that goes in late makes the next ones late, and says how many trays can still be hot at 12:00.
+{const s={...set,oven:6},day={date,meals:220,events:[],cold:0,since:500},at=(t,more)=>Kitchen.firstLoads(s,log,{...day,...more},t),a=at(660);assert.deepEqual([a.hot,a.count,a.start,a.asked,a.can],[22,4,660,1,22]);assert.equal(at(660.5).can,22,'half a minute does not matter')
+ const b=at(675,{loaded:1,loadedAt:670});assert.deepEqual([b.asked,b.put,b.next,b.baking,b.can],[1,1,685,6,18],'the oven is still full at 11:15');assert.equal(at(685,{loaded:1,loadedAt:670}).asked,2);assert.equal(at(685,{loaded:1,loadedAt:670}).baking,0)
+ const c=at(719,{loaded:4,loadedAt:716});assert.deepEqual([c.put,c.done,c.baking,c.can],[4,22,4,18],'the last load is in the oven, not hot');assert.equal(at(720,{loaded:2,loadedAt:675}).can,12)}
+// A new kitchen that starts late: every cold tray goes in, as many at a time as the oven takes, until it is too late.
+{const s={...set,oven:6},day={date,meals:220,open:720,cold:22,events:[]},at=(t,events=[])=>Kitchen.model(s,[],{...day,events},t);let m=at(720);assert.deepEqual([m.call.say,m.call.n,m.cold],['start',6,22]);assert.deepEqual(Kitchen.due(s,[],day,720),{t:720,k:'call',n:6})
+ m=at(722,[{t:721,k:'in',n:6}]);assert.deepEqual([m.call.say,m.call.n,m.cold],['wait',0,16],'the oven is full');m=at(737,[{t:721,k:'in',n:6},...[0,1,2,3,4,5].map(i=>({t:736,k:'out',i}))]);assert.equal(m.call.n,6);assert.equal(m.ready,60)
+ assert.equal(at(722,[{t:720,k:'call',n:6},{t:721,k:'no'}]).call.no,true,'not now is heard');assert.equal(at(782).call.say,'late');assert.equal(Kitchen.model(s,[],{...day,cold:0},730).call.say,'none')}
+// Groups that are away: the count from a paper card is scaled like any other, and a plan for a full day stays full.
+{const away=[{t:0,k:'away',i:3},{t:0,k:'away',i:7}];assert.equal(Kitchen.present(set,away),.8);assert.equal(Kitchen.present(set,[]),undefined)
+ const card=typed.slice(0,6).concat([{date:'2026-12-11',n:170,meals:220,typed:true,here:.8},{date:'2026-12-18',n:170,meals:220,typed:true,here:.8}]),flat=card.map(({here,...r})=>r),day={date,meals:220,events:[]};assert(Kitchen.plan(set,card,day).cold<Kitchen.plan(set,flat,day).cold,'two small days with classes away do not shrink the school')}
+{const d=lunch({ate:()=>30});assert.equal(d.done.row.dry??0,d.done.dry);assert(Kitchen.odd(220,22));assert(!Kitchen.odd(30,22));assert(!Kitchen.odd(16,5));assert(Kitchen.odd(2000,205))
+ const day={date,meals:240,events:[],since:500,loaded:2,loadedAt:690};assert.equal(Kitchen.move(day,set,{...set,open:730}).loaded,2,'a new opening time does not empty the oven');assert.equal(Kitchen.move(day,set,{...set,oven:6}).loaded,undefined)}
 console.log('kitchen ok: usual held',usual.plan.cold,'heated',usual.calls,'| quiet kept',quiet.end.cold,'| tapped only cooked',tapped.end.cooked,'| silent cooked',silent.end.cooked,'| slow oven learned',slow.end.k.cook)

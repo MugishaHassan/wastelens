@@ -4,7 +4,9 @@ Keep the spare food. Just don't heat it yet. WasteLens tells a canteen cook whic
 
 **Try it:** https://mugishahassan.github.io/wastelens/
 
-A cook who is afraid of running out heats everything. But once a chilled tray has been heated, it cannot go back in the fridge. On most days every tray will probably be needed, and WasteLens says so before lunch: nobody has to tap. On a quiet day it heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
+A cook who is afraid of running out heats everything. But heating is the moment a spare meal is lost: French food rules say that a chilled dish must be [eaten on the day it is first reheated](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483), while one that was never opened and stayed below 3 °C [can be served the next day](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402).
+
+On most days every tray may be needed, and WasteLens says so before lunch: nobody has to tap. On a quiet day it heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
 
 | Page | What it does |
 |---|---|
@@ -21,11 +23,16 @@ The city of Nantes in France publishes how many meals each school canteen ordere
 | Heat everything first | 388,232 | none | none |
 | By eye: heat more when nothing is left in reserve | 209,470 | 44,638 | none |
 | By eye: heat more when only two trays are left | 304,364 | 4,722 | none |
-| A sum with a pencil after each class | 293,941 | 89 | 92% |
+| A sum with a pencil after each class, every day | 293,941 | 89 | 92% |
+| The same sum, only on the days WasteLens picks | 315,426 | 34 | 18% |
 | WasteLens on paper | 313,719 | 7 | 18% |
 | **WasteLens on a phone** | **311,020** | **8** | **18%** |
 
-So WasteLens left 19.9% fewer hot meals over (14.7% without the two Covid years), and 1 more people in every million found no meal. On 82% of the days the cook had nothing to tap. The saving comes from the other days: on 7% of the lunches some trays stayed cold to the end, about 28 meals each time. If nobody marks the absent classes, the cut is 11.2%, and if no class is ever away, 12.5%.
+WasteLens left 19.9% fewer hot meals over. In the strictest test, without the two Covid school years and with no class ever away, it was 7.6%. On 82% of the days the cook had nothing to tap. The saving comes from the quiet days: on 7% of the lunches some trays stayed cold to the end, about 28 meals each time.
+
+The risk is 8 more people without a meal, among 6,807,978 who ate, when every class is counted and nothing breaks. In harder tests, where meals go uncounted, the oven stops or class sizes jump, it was 31 to 409. When the last class was twice its usual size and nobody knew, it was 7,232.
+
+**What the pencil shows.** Used every day it saves more food than the phone, and it is safer when the oven stops (89 more people without a meal, against 358). It costs a sum after every class on 92% of the days. WasteLens says in the morning which days are worth it, rings at the last safe minute, and learns how many meals nobody counted.
 
 **The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more.
 
@@ -37,7 +44,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 ```
 node tests/rule-test.cjs            # the rule against brute force, 3,000 random lunches cooked five ways, no call depends on the size of a class still to come
-node tests/kitchen-test.cjs         # a usual day, a quiet day, forgotten taps, a slow oven, the paper card
+node tests/kitchen-test.cjs         # a usual day, a quiet day, late trays, forgotten taps, a slow oven, the paper card
 node tests/learn-test.cjs           # made-up kitchens whose cook typed the wrong class sizes
 node tests/nantes-run.cjs check     # all 39,091 lunches, compared with the published result (about a minute)
 node tests/nantes-run.cjs same      # the same lunches through the code of the kitchen page: every tray at the same minute
@@ -47,9 +54,9 @@ node tests/screen-test.cjs          # the pages in Chrome: a whole lunch, offlin
 
 ## How it decides
 
-1. **Before lunch** it takes the last 8 lunches on the same weekday and the last 3 lunches on any day. If even the last tray will probably be needed, everything is heated and nobody has to tap. Otherwise it heats every tray that is at least 85% likely to be needed and keeps the rest cold. If more meals are ordered than on those days, it expects more people. A strike or a trip, when less than half the usual number came, does not count as a quiet day. It never holds back more than 40% of the food or more than the oven can still heat. With fewer than 5 past lunches it holds nothing back.
+1. **Before lunch** it takes the last 8 lunches on the same weekday and the last 3 lunches on any day. If even the last tray has a chance of 40% or more, everything is heated and nobody has to tap. Otherwise it heats every tray that is at least 85% likely to be needed and keeps the rest cold. If more meals are ordered than on those days, it expects more people. A strike or a trip, when less than half the usual number came, does not count as a quiet day. It never holds back more than 40% of the food or more than the oven can still heat. With fewer than 5 past lunches it holds nothing back.
 2. **During lunch** it corrects the odds after each class, using Bayes' rule. When three more trays have become 85% likely, they go in at once.
-3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in if somebody will probably need it. Trays due within six minutes of each other go in together. It would rather heat 20 meals for nothing than send one person away.
+3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in, unless it is almost certain that nobody needs it. Trays due within six minutes of each other go in together. It would rather heat 20 meals for nothing than send one person away.
 4. **The call stays** on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.
 5. **After lunch it learns** how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.
 6. **The paper card** is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.
@@ -68,6 +75,6 @@ Lunch counts: Ville de Nantes, [Nombre de convives par jour et par cantine à Na
 
 Left out of the data file: closed or blank days, 22 typing errors above 1,200 meals, and 2,407 rows where a canteen reported a day twice. Left out of the test: 1,282 lunches on days when most of the city stayed home, such as strikes, because kitchens know about those in advance, and 21 dates on which the file repeats the number ordered as the number eaten.
 
-The settings were chosen on one Finnish school and 50 other Nantes canteens. The 29 canteens in the test were kept apart. Two earlier versions, a morning planner and a rule that made every tray wait, are in this repository's history.
+The settings were chosen on one Finnish school and 50 other schools in Nantes (87 canteen names in the city's file). The 29 canteens in the test were kept apart. Two earlier versions, a morning planner and a rule that made every tray wait, are in this repository's history.
 
 The app makes no AI calls.

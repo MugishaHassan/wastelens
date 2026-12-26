@@ -353,15 +353,16 @@
     $('#closes').textContent = 'Doors open at ' + clock(k.open);
     $('#say').textContent = 'You run the kitchen';
     $('#why').textContent = p.why.replace(/ So [^.]*almost sure to be needed\.$/, '') + ' How many trays do you heat before the doors open?';
-    const all = Math.ceil(x.meals / K.tray), most = Math.floor(x.meals / K.tray);
+    const all = Math.ceil(x.meals / K.tray), least = all - Math.min(Math.floor(x.meals / K.tray), 15);
+    const start = Math.max(least, all - 3); // three trays below everything, so that the first try has something to decide
     $('#acts').innerHTML = `<label class="first"><input type="range" id="hold" aria-label="Trays to heat before the doors open"
-        min="${all - Math.min(most, 15)}" max="${all}" value="${all}"><output id="held">Heat all ${all} trays</output></label>
+        min="${least}" max="${all}" value="${start}"><output id="held">${start === all ? `Heat all ${all} trays` : `Heat ${start} trays, keep ${all - start} cold`}</output></label>
       <button class="main" data-do="begin">Open the doors</button>`;
     $('#acts').dataset.html = '';
     $('#fuse').hidden = true;
-    const s = begin(0);
+    const s = begin(all - start);
     crowd(snap(s));
-    ways({ you: { f: snap(s), held: 0 } });
+    ways({ you: { f: snap(s), held: all - start } });
     graph([snap(s)], false);
     $('#read').textContent = '';
   }
@@ -477,8 +478,8 @@
     $('#title-year').textContent = `One school year, ${rows.length} lunches`;
     $('#most').textContent = `On ${calm} of these days WasteLens said before lunch: heat everything, nobody has to tap. On the other ${rows.length - calm} the cook tapped the classes. On ${n} of those, trays stayed cold: ${num(cold)} in all.`;
     $('#sum').textContent = `So ${num(total('live', 'left'))} hot meals were left over in the year, not ${num(total('all', 'left'))}, and ${without('live')}.`;
-    $('#rivals').textContent = `Heating more when the food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. With two trays always in reserve it was ${num(total('eye', 'left'))}, and ${without('eye')}. `
-      + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}. But then somebody has to count nearly every day.`;
+    $('#rivals').textContent = `Heating more when the food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. `
+      + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}, but somebody has to do it nearly every day.`;
     $('#span').textContent = `${Stage.school(REPLAY.name)}: every lunch from ${plainDay(rows[0].d.date)} to ${plainDay(rows.at(-1).d.date)}, except days when most of the city stayed home.`;
     $('#lunch').max = rows.length - 1;
     $('#lunches').innerHTML = table(['Day', 'Ordered', 'Came', 'Left over, all heated', 'Left over, WasteLens'],

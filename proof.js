@@ -28,7 +28,8 @@
     all: 'Heat everything first',
     low: 'By eye, nothing in reserve',
     eye: 'By eye, two trays in reserve',
-    recount: 'A sum with a pencil after each class',
+    recount: 'A sum with a pencil after each class, every day',
+    few: 'The same sum, only on the days WasteLens picks',
     card: 'WasteLens on paper',
     live: 'WasteLens on a phone',
     best: 'If the cook knew the number',
@@ -37,7 +38,7 @@
   const days = t => 'days' in t ? percent(t.days, main.lunches).toFixed(0) + '%' : 'none';
   const wayLine = k => `<tr${k === 'live' || k === 'card' ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
     <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
-  $('#ways').innerHTML = `<caption>The main test, seven ways. All of them start with the same guess from past lunches.</caption>
+  $('#ways').innerHTML = `<caption>The main test, eight ways. All of them start with the same guess from past lunches.</caption>
     <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
     <tbody>${Object.keys(WAYS).map(wayLine).join('')}</tbody>`;
 
@@ -45,6 +46,7 @@
   const KITCHENS = {
     main: 'Main test',
     present: 'No class is ever away',
+    strict: 'The strictest test: no class is ever away, and no Covid years',
     oven3: 'Three trays at once',
     slow30: '30 minutes to heat',
     slow45: '45 minutes to heat',

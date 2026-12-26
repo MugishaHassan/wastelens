@@ -52,7 +52,7 @@ const Stage = (() => {
       slow: 'A tray takes too long to heat once this lunch has started.',
       big: 'There are too few trays to hold one back.',
     };
-    return { tone: 'hot', title: ready ? `All ${many(hot, 'tray')} are hot` : `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray will probably be needed'
+    return { tone: 'hot', title: ready ? `All ${many(hot, 'tray')} are hot` : `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray may be needed'
       + (p.tight ? ', and that may not be enough. Get your backup meals ready.' : '. Nobody has to tap during lunch.') };
   }
 
@@ -133,7 +133,7 @@ const Stage = (() => {
         fill = f.oven[i - f.ready];
       }
       else
-        state = 'cold';
+        state = i < f.ready + f.oven.length + (f.next || 0) ? 'next' : 'cold'; // next: will be heated before lunch
       if (li.className !== state)
         li.className = state;
       li.firstChild.style.setProperty('--fill', Math.round(fill * 100) + '%');

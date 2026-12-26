@@ -4,6 +4,7 @@ const KL = typeof module !== 'undefined' ? require('./live.js') : Live;
 const Kitchen = (() => {
   const AGAIN = 3; // minutes after "Not now" before WasteLens asks again
   const FORGOT = 5; // minutes after a tray was due before it counts as out, even if nobody tapped
+  const SLACK = 2; // minutes that a load may be late and still count as on time
   const SHY = .3; // how much the groups may differ from the typed sizes, until lunches have been counted
   // Today's kitchen. The doors may open late, and the last group may be moved.
   const hours = (set, day) => ({
@@ -44,17 +45,21 @@ const Kitchen = (() => {
     };
   };
 
-  // The trays for the start go in load after load. asked: the loads that should be in by now. put: those that somebody confirmed.
-  // Somebody who comes too late (behind) starts from that minute. can: the trays that can still be hot when the doors open.
+  // The trays for the start go in load after load. asked: the loads that should be in by now. put: those that somebody confirmed; the
+  // last of them went in at day.loadedAt. Somebody who comes too late (behind) starts from that minute, and after a late load the next
+  // ones are late too. can: the trays that can still be hot when the doors open. baking: those that are in the oven now.
   function firstLoads(set, log, day, now) {
     const p = plan(set, log, day);
     const hot = Math.ceil(day.meals / set.tray) - day.cold;
     const count = Math.ceil(hot / set.oven);
     const start = p.start(hot);
     const behind = (day.since ?? 0) > start;
-    const from = behind ? day.since : start;
     const put = Math.min(day.loaded ?? 0, count);
-    const asked = Math.min(count, Math.max(0, Math.floor((now - from) / set.cook + 1e-9) + 1));
+    const trays = loads => Math.min(hot, loads * set.oven);
+    const next = Math.max((behind ? day.since : start) + put * set.cook, put ? (day.loadedAt ?? 0) + set.cook : 0);
+    const asked = Math.min(count, put + Math.max(0, Math.floor((now - next) / set.cook + 1e-9) + 1));
+    const ready = put ? (day.loadedAt ?? 0) + set.cook : 0; // when the last load is hot
+    const more = Math.max(0, p.hotBy(Math.max(now, next), set.open + SLACK));
     return {
       hot,
       count,
@@ -62,9 +67,12 @@ const Kitchen = (() => {
       behind,
       put,
       asked,
-      trays: Math.min(hot, asked * set.oven) - put * set.oven,
-      next: from + put * set.cook,
-      can: Math.min(hot, p.hotBy(now, set.open)),
+      trays: trays(asked) - trays(put),
+      next,
+      ready,
+      done: trays(put),
+      baking: put && ready > now ? trays(put) - trays(put - 1) : 0,
+      can: Math.min(hot, trays(ready > set.open + SLACK ? put - 1 : put) + more),
     };
   }
 
@@ -78,6 +86,13 @@ const Kitchen = (() => {
     if (r.length < ENOUGH)
       return null;
     return Math.min(.15, r.reduce((a, x) => a + Math.max(0, x.missed), 0) / r.reduce((a, x) => a + x.tapped, 0));
+  }
+
+  // The share of the usual people who are here, or undefined when no group is away.
+  function present(set, events) {
+    const g = progress(set, events), all = g.reduce((a, x) => a + x.size, 0);
+    const here = g.reduce((a, x) => a + (x.state === 'away' ? 0 : x.size), 0) / all;
+    return here > 0 && here < 1 ? Math.round(here * 1000) / 1000 : undefined;
   }
 
   // n is null when a group ate and nobody counted.
@@ -115,10 +130,13 @@ const Kitchen = (() => {
       else if (e.k === 'ate' || e.k === 'in' || e.k === 'away')
         no = null;
     }
-    // A tray that took longer than planned teaches the rest of today's calls, up to twice as long.
-    // More than that is asked about after lunch.
-    const took = loads.reduce((a, l) => l.out == null ? a : Math.max(a, Math.floor(l.out - l.from)), 0);
-    k.cook = Math.max(k.cook, Math.min(2 * k.cook, took));
+    // A tray that took longer than planned teaches the rest of today's calls, up to twice as long. But a tray that was tapped more than
+    // a few minutes late may only have been forgotten. It counts in full after somebody has said that the oven is slow (day.slow).
+    const times = loads.filter(l => l.out != null).map(l => Math.floor(l.out - l.from));
+    const took = Math.max(0, ...times), late = k.cook + FORGOT;
+    const doubt = took > late && day.slow == null;
+    const learnt = day.slow ? took : Math.max(0, ...times.map(t => t <= late ? t : doubt ? late : 0));
+    k.cook = Math.max(k.cook, Math.min(2 * k.cook, learnt));
     const isOut = l => l.out != null || now >= l.from + k.cook + FORGOT;
     const oven = loads.filter(l => !isOut(l));
     const cold = day.cold - loads.length;
@@ -127,6 +145,7 @@ const Kitchen = (() => {
     const out = {
       k,
       took,
+      doubt,
       groups,
       loads: loads.map(l => ({ ...l, isOut: isOut(l), due: l.from + k.cook })),
       oven,
@@ -137,7 +156,11 @@ const Kitchen = (() => {
       up,
       room: cold > 0 && oven.length < k.oven && now + k.cook <= k.close - 1,
     };
+    // After "Not now" WasteLens is quiet for a few minutes.
+    const calm = c => no != null && now < no + AGAIN && c.n && !up ? { ...c, say: 'wait', n: 0, no: true } : c;
     if (!past.length) {
+      // A new kitchen keeps nothing cold on purpose. If trays are cold all the same, it started late, and they all go in.
+      const n = out.room ? Math.min(cold, k.oven - oven.length) : 0;
       const p = KL.progress(groups, k, now);
       const ate = groups.reduce((a, g) => a + (g.state === 'done' ? g.n ?? g.size : 0), 0);
       return {
@@ -147,7 +170,7 @@ const Kitchen = (() => {
         ate,
         stock: Math.max(0, out.ready - ate),
         view: null,
-        call: { say: cold ? 'wait' : 'none', want: 0, n: 0 },
+        call: calm({ say: n ? 'start' : !cold ? 'none' : now + k.cook > k.close - 1 ? 'late' : 'wait', want: cold, n }),
       };
     }
     const { p, view, call } = KL.now(k, past, groups, {
@@ -164,7 +187,7 @@ const Kitchen = (() => {
       ate,
       stock: Math.max(0, out.ready - ate),
       view,
-      call: no != null && now < no + AGAIN && call.n && !up ? { ...call, say: 'wait', n: 0, no: true } : call,
+      call: calm(call),
     };
   }
 
@@ -190,8 +213,7 @@ const Kitchen = (() => {
     const came = m.groups.reduce((a, g) => a + (g.state === 'away' ? 0 : g.state === 'done' ? g.n ?? g.size : g.size), 0);
     const left = day.left ?? Math.max(0, m.cooked - Math.round(came * (1 + (learned(log) ?? 0))));
     const ate = m.cooked - left;
-    const all = m.groups.reduce((a, g) => a + g.size, 0);
-    const here = m.groups.reduce((a, g) => a + (g.state === 'away' ? 0 : g.size), 0) / all;
+    const here = present(set, day.events);
     // Nobody is said to have gone without on a guess, or while hot food was left.
     const known = m.groups.reduce((a, g) => a + (g.state === 'done' ? g.n ?? 0 : 0), 0);
     const dry = day.dry ?? (left ? 0 : Math.max(0, known - m.cooked));
@@ -217,7 +239,8 @@ const Kitchen = (() => {
         cold: m.cold,
         ...told && !mixed ? { tapped: came, missed: ate - came } : {},
         kept: m.cold * set.tray,
-        ...here > 0 && here < 1 ? { here: Math.round(here * 1000) / 1000 } : {},
+        ...here ? { here } : {},
+        ...dry ? { dry } : {},
         ...m.cold && day.fate ? { fate: day.fate } : {},
       },
     };
@@ -255,7 +278,8 @@ const Kitchen = (() => {
       .map(x => set.groups.findIndex(g => g.name === x.name))
       .filter(i => i >= 0)
       .map(i => ({ t: day.since ?? 0, k: 'away', i }));
-    return { date: day.date, meals: day.meals, since: day.since, events, hot: null };
+    const same = was.tray === set.tray && was.oven === set.oven && day.loaded;
+    return { date: day.date, meals: day.meals, since: day.since, events, hot: null, ...same ? { loaded: day.loaded, loadedAt: day.loadedAt } : {} };
   }
 
   // Earlier lunches typed in at the start: newest last, same weekday, one week apart.
@@ -322,8 +346,12 @@ const Kitchen = (() => {
     return [head, ...log.map(line)].join('\r\n') + '\r\n';
   }
 
+  // A number that is far above the usual one may be a slip of the finger.
+  const odd = (n, usual) => n > 3 * usual && n > usual + 20;
+
   return {
     FORGOT,
+    SLACK,
     AGAIN,
     SHY,
     FATES,
@@ -332,6 +360,8 @@ const Kitchen = (() => {
     plan,
     firstLoads,
     alone,
+    present,
+    odd,
     learned,
     progress,
     model,

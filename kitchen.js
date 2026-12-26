@@ -22,6 +22,7 @@
   let stage = ''; // the phase that was drawn last
   let pick = null; // the group whose number is asked
   let strip = null; // the first number in the row of buttons
+  let odd = null; // a number far above the usual one, until somebody confirms it
   let paper = false; // the paper card is open
   let rang = 0; // when it rang last
   let lock = null; // keeps the phone's screen on
@@ -85,31 +86,39 @@
   // What the cook did, not what WasteLens did.
   const own = e => e.k !== 'call' && e.k !== 'gone';
 
-  // On a day when everything is heated, nobody has to say that the doors are open.
+  // On a day when everything is heated, nobody has to say that the doors are open. That needs every load to be confirmed and hot in time.
   function opens() {
     const d = store.day, s = store.set;
     if (real || phase() !== 'before' || d?.date !== today() || d.off || d.cold !== 0 || minute() < s.open || (d.since ?? 0) >= s.open) return;
-    if (Kitchen.plan(s, store.log, d).past.length) d.open = d.checked = s.open;
+    const load = Kitchen.firstLoads(s, store.log, d, s.open);
+    if (load.put < load.count || load.ready > s.open + Kitchen.SLACK || !Kitchen.plan(s, store.log, d).past.length) return;
+    begin(s.open);
+  }
+  // Undo goes back no further than this minute.
+  function begin(t) {
+    const d = store.day;
+    d.open = d.checked = t;
+    d.base = d.events.length;
   }
   function newDay() {
     const was = store.day;
     const last = store.log.filter(r => r.meals).at(-1);
     // A day without a tap that nobody finished: the hot meals left over can still be typed in.
     const rest = !!was && was.open != null && !was.saved && was.date !== today() && blind(was);
-    // A lunch that was run from the paper card: the number of people is still to be typed in.
-    const fromCard = was?.paper && !was.saved && was.open == null && was.date !== today();
+    // A lunch that was run from the paper card, or that nobody opened here: the number of people can still be typed in.
+    const uncounted = !!was && was.open == null && !was.saved && !was.off && was.date !== today() && (was.paper || (was.since ?? 0) < store.set.close);
     store.day = {
       date: today(),
       meals: was?.meals ?? last?.meals ?? store.set.groups.reduce((a, g) => a + g.size, 0),
       events: [],
       hot: null,
       since: minute(),
-      owed: fromCard || rest ? { date: was.date, meals: was.meals, rest } : was?.owed ?? null,
+      owed: uncounted || rest ? { date: was.date, meals: was.meals, rest, here: Kitchen.present(store.set, was.events) } : was?.owed ?? null,
     };
   }
   // Saves a lunch of which only the number of people is known.
-  function saveCount(n, { date, meals }) {
-    const row = { date, n, meals, typed: true };
+  function saveCount(n, { date, meals, here }) {
+    const row = { date, n, meals, typed: true, ...here ? { here } : {} };
     store.log = store.log.filter(x => x.date !== date).concat(row).sort((a, b) => (a.date < b.date ? -1 : 1));
     return row;
   }
@@ -286,7 +295,21 @@
       <p>${name}: ${hint == null ? 'how many ate?' : `the server counted ${hint} plates. Press that number.`}</p>
       <div class="picks">${from ? btn('less', 'Fewer') : ''}${numbers.join('')}${btn('more', 'More')}
         <input type="number" id="count" min="0" max="${MOST}" inputmode="numeric" placeholder="Other" aria-label="Another number"></div>
+      ${odd ? `<p class="answers" role="alert">${num(odd)} in ${esc(g.name)}? Usually it is ${g.size}. ${btn('n', `Yes, ${num(odd)}`, '', ` data-n="${odd}"`)}</p>` : ''}
       <p>${btn('back', 'Not eaten yet', 'plain')} ${btn('away', 'Away today', 'plain')}</p></div>`;
+  }
+  // Before lunch: the trays that are hot already, in the oven, still to be heated, and sealed until they are called.
+  function shelf(load, now) {
+    const s = store.set, d = store.day, sizes = Stage.trays(d.meals, s.tray, d.cold);
+    const hot = real ? load.hot : load.done - load.baking, baking = real ? 0 : load.baking;
+    const done = Math.max(.06, Math.min(1, (now - (load.ready - s.cook)) / s.cook));
+    Stage.paint($('#trays'), sizes, { ready: hot, oven: Array(baking).fill(done), next: load.hot - hot - baking, stock: sizes.slice(0, hot).reduce((a, b) => a + b, 0) });
+    $('#trays').style.setProperty('--n', Math.min(38, sizes.length));
+    $('#hot').textContent = num(d.meals - d.cold * s.tray);
+    $('#hot').nextElementSibling.textContent = real ? 'hot meals ready' : 'meals to heat first';
+    $('#cold').textContent = d.cold;
+    $('#cold').nextElementSibling.textContent = d.cold === 1 ? 'tray stays cold' : 'trays stay cold';
+    $('#ovens').innerHTML = $('#ovens').dataset.html = '';
   }
   // The trays, and one button for each load in the oven.
   function rack(m, now, over) {
@@ -358,7 +381,10 @@
     if (store.set) opens();
     const p = phase();
     if (p === 'after' && stage !== 'after') pick = null; // the number box closes with the lunch
-    if (p === 'before' && (!store.day || store.day.date !== today() || store.day.saved)) newDay();
+    if (p === 'before' && (!store.day || store.day.date !== today() || store.day.saved)) {
+      newDay();
+      save(); // tomorrow the page can ask about a day on which nobody tapped
+    }
     const clockTime = new Date(), now = store.set ? minute() : clockTime.getHours() * 60 + clockTime.getMinutes();
     document.body.dataset.phase = p;
     document.body.classList.toggle('sheet', p === 'before' && paper);
@@ -391,10 +417,11 @@
       w.title = `Saved. ${many(lack, 'more lunch', 'more lunches')} to go.`;
       w.why = 'WasteLens needs 5 past lunches before it holds trays back.';
     }
-    panel(w, [btn('again', 'Plan another lunch')]);
+    panel(w, [btn('again', r.date === today() ? 'Do today again' : 'Plan today')]); // a lunch from another day can be saved late
     const fate = r.fate ? ` and will be ${Kitchen.FATES[r.fate]}` : '';
     const trays = r.cold ? `${many(r.cold, 'tray')} stayed cold${fate}` : 'Every tray was heated';
-    const usual = r.cold || r.typed ? '' : ' Most days end like this. The saving comes on quiet days.';
+    const usual = r.dry ? ` ${many(r.dry, 'person', 'people')} got no lunch. Order more next ${name}.`
+      : r.cold || r.typed ? '' : ' Most days end like this. The saving comes on quiet days.';
     scene(`<h2>${spoken(r.date)}</h2>
       <p>${many(r.n, 'person', 'people')} came and ${num(r.meals)} meals were ordered.${r.typed ? '' : ` ${trays}, and ${many(r.left, 'hot meal was', 'hot meals were')} left over.${usual}`}</p>
       <p>${btn('change', 'Change my kitchen', 'plain')}</p>`, jump);
@@ -407,36 +434,45 @@
     d.alone = Kitchen.alone(s, store.log, d);
     const load = Kitchen.firstLoads(s, store.log, d, now), hot = load.hot;
     d.due = load.start;
-    d.behind = !real && load.behind && now < s.close;
+    const behind = !real && load.behind && now < s.close;
     $('#closes').textContent = 'Doors open at ' + clock(s.open);
 
     const sameDay = store.log.filter(r => r.date < d.date && Stage.dayName(r.date) === Stage.dayName(d.date)).length;
     const who = plan.past.length && sameDay >= Live.RULE.least ? Stage.dayName(d.date) + 's' : 'lunches';
     const w = Stage.first({ ...s, meals: d.meals }, plan.past, plan, who, groups.filter(g => g.state === 'away').length);
     if (d.hot != null && d.cold !== plan.cold) w.title = d.cold ? `Heat ${many(hot, 'tray')}. Keep ${d.cold} cold.` : `Heat all ${many(hot, 'tray')}`;
-    w.why += ' ' + (real ? 'In this practice they are hot already.' : loading(load, d.behind));
+    w.why += ' ' + (real ? 'In this practice they are hot already.' : loading(load, behind));
 
-    // This screen was here before the doors opened, and nobody has said that they are open.
-    const forgot = !real && !d.off && d.cold > 0 && (d.since ?? 0) < s.open && now >= s.open && now < s.close - 5;
-    const open = btn('open', 'Open the doors', 'main');
+    // Lunch time has come, and nobody has said that the doors are open. After lunch only the number of people is asked.
+    const forgot = !real && !d.off && now >= s.open && now < s.close - 5;
+    const missed = !real && !d.off && now >= s.close - 5;
+    const open = btn('open', 'Open the doors', 'main'), off = btn('off', 'No lunch today');
     if (d.typed != null) {
       panel({ tone: 'cold', title: 'How many meals today?', why: MEALS }, []);
     } else if (d.asking != null) {
-      panel({ tone: 'cold', title: 'How many trays are hot?', why: 'Count only the trays that are ready to serve now. WasteLens calls the others when they are needed.' },
-        [stepper('Hot now', d.asking), open, d.asking !== d.wanted && btn('planned', `All ${d.wanted} are hot`)]);
+      const rest = load.baking ? `${many(load.baking, 'tray is', 'trays are')} still in the oven. Do not count ${load.baking === 1 ? 'it' : 'them'} yet.` : 'WasteLens calls the others when they are needed.';
+      panel({ tone: 'cold', title: 'How many trays are hot?', why: 'Count only the trays that are ready to serve now. ' + rest },
+        [stepper('Hot now', d.asking), now < s.open ? open : btn('open', 'That is right', 'main'), d.asking !== d.wanted && btn('planned', `All ${d.wanted} are hot`), btn('shut', 'Go back')]);
+    } else if (missed) {
+      panel({ tone: 'cold', title: 'Lunch is over', why: 'Nobody opened this lunch here. If people ate, write down how many. WasteLens learns from that too.' }, [btn('off', 'There was no lunch')]);
+    } else if (forgot && (d.since ?? 0) >= s.open) {
+      panel({ tone: 'hot', title: 'Has lunch started?', why: `It is ${clock(now)}, and your doors open at ${clock(s.open)}. WasteLens asks next how many trays are hot.` }, [btn('open', 'Yes, it has started', 'main'), off]);
+    } else if (forgot && !d.cold) {
+      call('doors', true);
+      panel({ tone: 'hot', title: hot === 1 ? 'Is the tray hot?' : `Are all ${num(hot)} trays hot?`, why: 'Not every load was confirmed here. If everything is hot, nobody has to tap today.' },
+        [btn('planned', hot === 1 ? 'Yes, it is hot' : 'Yes, all are hot', 'main'), btn('open', 'No'), off]);
     } else if (forgot) {
       call('doors');
       panel({ tone: 'hot', title: 'Are the doors open?', why: 'WasteLens watches the line only after you press this. Until then it calls no tray. Then tap the groups that have eaten.' },
-        [btn('open', 'The doors are open', 'main'), btn('off', 'No lunch today')]);
-    } else if (!real && !d.off && now < s.open && load.asked > load.put) {
+        [btn('open', 'The doors are open', 'main'), off]);
+    } else if (!real && !d.off && load.asked > load.put) {
       call('load ' + load.asked, true);
-      panel(loadCall(load, d), [btn('loaded', load.trays === 1 ? 'It is in' : 'They are in', 'main', ` data-n="${load.asked}"`), btn('open', 'Open the doors'), btn('off', 'No lunch today')]);
+      panel(loadCall(load, behind), [btn('loaded', load.trays === 1 ? 'It is in' : 'They are in', 'main', ` data-n="${load.asked}"`), btn('open', 'Open the doors'), off]);
     } else {
       panel(w, [stepper('Trays you heat first', hot), open, !real && d.cold > 0 && mute() && btn('loud', 'Turn the sound on')]);
     }
-    scene(beforeScene(groups, now), jump);
-    const stock = d.meals - d.cold * s.tray;
-    rack({ k: { ...s, meals: d.meals }, ready: stock, stock, loads: [], oven: [] }, now);
+    scene(beforeScene(groups, now, missed), jump);
+    shelf(load, now);
   }
   // Shows itself once. Rings until it is answered, or only once if nothing goes wrong without an answer.
   function call(what, once) {
@@ -450,22 +486,26 @@
   function loading(load, behind) {
     if (load.put >= load.count) return 'All of them are in.';
     if (load.start < 0) return `This oven cannot heat ${num(load.hot)} trays in one morning. Check the kitchen you typed in.`;
-    if (load.put) return `Load ${load.put + 1} of ${load.count} goes in at ${clock(load.next)}.`;
+    if (load.put) return `Load ${load.put + 1} of ${load.count} goes in at ${clock(load.next)}.${tooLate(load)}`;
     if (!behind) return load.count > 1 ? `Put the first of ${load.count} loads in at ${clock(load.start)}.` : `Put ${load.hot === 1 ? 'it' : 'them'} in at ${clock(load.start)}.`;
     if (load.can >= load.hot) return `The first load was due at ${clock(load.start)}. There is still time if it goes in now.`;
     return `The first load was due at ${clock(load.start)}. If nothing is in yet, ${load.can ? `only ${many(load.can, 'tray')} can` : 'no tray will'} be hot when the doors open.`;
   }
-  function loadCall(load, d) {
+  const tooLate = load => (load.can < load.hot ? ` The oven started late, so only ${many(load.can, 'tray')} can be hot when the doors open.` : '');
+  function loadCall(load, behind) {
+    const d = store.day;
     const one = load.asked - load.put === 1, cold = d.cold ? `, and ${num(d.cold)} ${d.cold === 1 ? 'stays' : 'stay'} cold` : '';
     return {
       tone: 'hot',
       title: one ? `Put ${many(load.trays, 'tray')} in now` : `Are the first ${num(load.put * store.set.oven + load.trays)} trays in?`,
-      why: d.behind && !load.put && one ? loading(load, true)
+      why: behind && !load.put && one ? loading(load, true)
+        : load.can < load.hot ? `This is load ${load.asked} of ${load.count}.${tooLate(load)}`
         : `This is load ${load.asked} of ${load.count}. ${many(load.hot, 'tray')} ${load.hot === 1 ? 'is' : 'are'} heated before the doors open${cold}.`,
     };
   }
-  function beforeScene(groups, now) {
+  function beforeScene(groups, now, missed) {
     const s = store.set, d = store.day;
+    const part = d.meals % s.tray;
     const owed = d.owed ? `<div class="fields">${field('owed', `How many ${d.owed.rest ? 'hot meals were left over' : 'people ate'} on ${spoken(d.owed.date)}?`)}</div>` : '';
     const alone = d.alone ? `<p class="paper">Write this on paper: <b>if this phone stops, ${d.cold > s.oven ? `start all ${d.cold} cold trays at ${clock(d.alone)}, ${num(s.oven)} at a time` : `put ${d.cold === 1 ? 'the cold tray' : d.cold === 2 ? 'both cold trays' : `all ${d.cold} cold trays`} in at ${clock(d.alone)}`}.</b></p>` : '';
     const timer = d.timing == null ? btn('time', 'Time a tray now', 'plain')
@@ -473,12 +513,16 @@
     const kitchen = `${d.cold && !paper ? `<p>${btn('card', 'No phone in the kitchen? Use the paper card', 'plain')}</p>` : ''}
       <p>A tray takes ${s.cook} minutes, as you set it. If that is wrong, people can go without. ${timer}</p>
       <p>${btn('change', 'Change my kitchen', 'plain')} ${btn('practise', 'Practise first', 'plain')}</p>`;
+    if (missed) return `${owed}<h2>Today</h2><div class="fields">${field('ate', 'How many people ate?')}</div>
+      <p>Was a group away? Tap it first.</p>${tiles(groups, 'before', now)}${sheet(groups, 'before')}
+      <p>${btn('change', 'Change my kitchen', 'plain')} ${btn('practise', 'Practise', 'plain')}</p>`;
     return `${banner()}${owed}<h2>Today</h2>
       <div class="fields">${field('meals', 'Meals for today', esc(d.typed ?? d.meals))}</div>
       <p id="oops" class="oops" role="alert"></p>
       <p>Is a group away? Tap it.</p>${tiles(groups, 'before', now)}${sheet(groups, 'before')}${alone}
       <ul class="rules">
         <li>Leave the cold trays in the fridge until they are called.</li>
+        ${part && d.cold ? `<li>One tray is not full: it holds ${many(part, 'meal')}. Heat that one first, with the others.</li>` : ''}
         <li>Check the temperature of every tray, as your food rules ask.</li>
         <li>Heat special diets as you always do, and leave them out of these numbers.</li>
         <li>Keep this page open, the screen on and the phone close to you. It rings when a tray is due. If you lock the phone or open another app, it may not ring.</li>
@@ -496,9 +540,15 @@
       <p>A tray needs so long here that the cold trays must go in when the doors open. Put them in then, or use the phone.</p>
       <p>${btn('nocard', 'Close', 'plain')}</p></section>`;
     const heads = c.rows[0].limits.map((_, i) => `<th scope="col">Cold tray ${i + 1}</th>`).slice(c.start);
+    const WIDE = 6; // the columns that fit on a printed page
     const soon = c.start ? `<li>This oven is slow. Put the first ${c.start === 1 ? 'cold tray' : c.start + ' cold trays'} in when the doors open.</li>` : '';
     const limit = x => `<td>${Stage.limit(x)}</td>`;
-    const lines = c.rows.map(r => `<tr><th scope="row">${esc(r.name)}</th><td class="blank"></td>${r.limits.slice(c.start).map(limit).join('')}</tr>`);
+    const table = from => {
+      const cut = list => list.slice(from, from + WIDE).join(''), blank = !from;
+      const lines = c.rows.map(r => `<tr><th scope="row">${esc(r.name)}</th>${blank ? '<td class="blank"></td>' : ''}${cut(r.limits.slice(c.start).map(limit))}</tr>`);
+      return `<table><tr><th scope="col">After</th>${blank ? '<th scope="col">Eaten so far</th>' : ''}${cut(heads)}</tr>${lines.join('')}</table>`;
+    };
+    const tables = heads.map((_, i) => (i % WIDE ? '' : table(i))).join('');
     return `<section class="card"><h2>Paper card for ${spoken(d.date)}</h2>
       <ol>
         <li>Heat ${many(Math.ceil(c.first / s.tray), 'tray')} before the doors open. Keep ${num(c.cold)} cold.</li>${soon}
@@ -506,8 +556,7 @@
         <li>Is it more than the number under a tray? Then that tray goes in. Wait with the others.</li>
         <li>After ${clock(c.last)} no tray goes in any more.</li>
       </ol>
-      <div class="scroll" tabindex="0" role="region" aria-label="Paper card"><table>
-        <tr><th scope="col">After</th><th scope="col">Eaten so far</th>${heads.join('')}</tr>${lines.join('')}</table></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Paper card">${tables}</div>
       <p class="small">Print a new card for every lunch. The card cannot ring, and it does not notice when the groups change places.</p>
       <div class="fields noprint">${field('ate', 'After lunch: how many people ate?')}</div>
       <p class="noprint">${btn('print', 'Print the card')} ${btn('nocard', 'Close the card', 'plain')}</p></section>`;
@@ -520,10 +569,9 @@
     const calm = m.counts.length > 0 && blind(d);
     if (calm) w.warn = false;
     $('#closes').textContent = 'Last group at ' + clock(ends());
-    if (!m.counts.length) {
-      w.title = 'Just count today';
-      w.why = 'WasteLens needs 5 past lunches before it holds trays back. Tap each group as it eats.';
-    } else if (c.no) w.why = `You said not now. WasteLens asks again in ${Kitchen.AGAIN} minutes, or when the next group has eaten.`;
+    if (!m.counts.length) Object.assign(w, fresh(m));
+    if (c.no) w.why = `You said not now. WasteLens asks again in ${Kitchen.AGAIN} minutes, or when the next group has eaten.`;
+    else if (!m.counts.length) w.by = null;
     else if (up && now - m.up.t >= 2) w.why += ` Waiting for you since ${clock(m.up.t)}.`;
     else if (calm) {
       w.tone = 'cold';
@@ -535,12 +583,14 @@
 
     const hot = m.loads.map((l, i) => ({ ...l, i })).filter(l => l.out == null && now >= l.due && now < l.due + 20);
     const first = hot.filter(l => l.from === hot[0].from);
-    panel(w, [
+    if (m.doubt && !up) panel({ tone: 'cold', title: 'Was the oven slow?', why: `You tapped after ${m.took} minutes, and a tray takes ${store.set.cook}. With a slow oven WasteLens calls the next trays earlier.` },
+      [btn('slow', 'Yes, it is slow', 'main'), btn('quick', 'No, I tapped late')]);
+    else panel(w, [
       hot.length && !up && btn('out', first.length === 1 ? 'The tray is out and hot' : `The ${first.length} trays are out and hot`, 'main', ` data-i="${first.map(l => l.i)}"`),
       deaf && btn('loud', 'Turn the sound on', up || hot.length ? '' : 'main'),
       up && btn('in', `${many(c.n, 'tray is', 'trays are')} in`, 'main', ` data-n="${c.n}"`) + btn('no', 'Not now'),
       !up && m.room && btn('one', 'Heat one anyway'),
-      d.events.some(own) && btn('undo', 'Undo'),
+      d.events.slice(d.base ?? 0).some(own) && btn('undo', 'Undo'),
     ]);
     if (w.by && !c.no) fuse(now, w.by);
 
@@ -556,7 +606,7 @@
       if (!up) ring();
     }
     const adds = m.k.lost >= .005 && m.cold > 0 ? ` Some meals are never tapped, so WasteLens adds ${Math.max(1, Math.round(m.k.lost * 100))} for every 100.` : '';
-    const alone = m.cold > 0 && d.alone ? ` If this phone stops, put the cold trays in at ${clock(d.alone)}${m.cold > m.k.oven ? `, ${num(m.k.oven)} at a time` : ''}, or at once if it is later.` : '';
+    const alone = m.cold > 0 && d.alone ? ` ${d.moved ? 'The time on your paper has changed: if' : 'If'} this phone stops, put the cold trays in at ${clock(d.alone)}${m.cold > m.k.oven ? `, ${num(m.k.oven)} at a time` : ''}, or at once if it is later.` : '';
     const need = m.cold > 0 || !m.counts.length;
     scene(`${banner()}<h2>${need ? 'Tap each group when it has eaten' : 'Tap only if you want to'}</h2>${tiles(m.groups, 'live', now)}${sheet(m.groups, 'live')}
       <p class="small">${need ? 'Count every meal served, second helpings too.' : 'Taps still teach WasteLens how big each group is, and it can warn you when food may run out.'}${adds}${alone}</p>${sleepy && !real ? SLEEPY : ''}
@@ -564,6 +614,14 @@
         ${quiet() ? btn('loud', 'Turn the sound on', 'plain') : btn('sound', 'Turn the sound off for today', 'plain')} ${btn('ring', 'Test the sound', 'plain')}</p>`, jump);
     rack(m, now);
     graph(m, now);
+  }
+  // A kitchen without past lunches. Cold trays are only there because it started late.
+  function fresh(m) {
+    const c = m.call, rest = m.cold - c.n;
+    if (c.n) return { tone: 'hot', title: `Heat ${many(c.n, 'tray')} now`, why: 'WasteLens does not know your lunches yet, so it keeps nothing cold.' + (rest ? ` ${many(rest, 'more goes', 'more go')} in as soon as the oven has room.` : '') };
+    if (m.cold && c.say === 'wait') return { tone: 'cold', title: 'The oven is full', why: `${many(m.cold, 'cold tray goes', 'cold trays go')} in as soon as there is room. Tap when the trays are out.` };
+    if (m.cold) return { tone: 'cold', title: `${many(m.cold, 'tray stays', 'trays stay')} cold`, why: 'It is too late to heat more before lunch ends. Tap each group as it eats.' };
+    return { tone: 'cold', title: 'Just count today', why: 'WasteLens needs 5 past lunches before it holds trays back. Tap each group as it eats.' };
   }
   // The bar that runs out towards the last safe minute.
   function fuse(now, by) {
@@ -577,7 +635,8 @@
     const name = Stage.dayName(d.date), stale = old();
     $('#closes').textContent = stale ? spoken(d.date) : 'Lunch is over';
     const empty = blind(d);
-    let why = `${many(e.ate, 'person', 'people')} ate. ${many(e.left, 'hot meal is', 'hot meals are')} left over.`;
+    const about = e.guessed.length > 0 && d.left == null;
+    let why = `${about ? 'About ' : ''}${many(e.ate, 'person', 'people')} ate. ${about ? 'About ' : ''}${many(e.left, 'hot meal is', 'hot meals are')} left over.`;
     if (e.cold) why += ` With every tray heated it would be ${num(e.left + e.cold * s.tray)}.`;
     if (empty) why = 'Count them, and write the number below. That is all WasteLens needs from today.';
     if (e.dry) why += ` ${many(e.dry, 'person', 'people')} got no lunch.`;
@@ -670,6 +729,11 @@
       const past = Kitchen.readCounts(v('past'));
       if (!past) return bad('past', 'Those numbers are not clear. Put a space between them, like: 1050 1020 990');
       if (past.length < Live.RULE.least || past.some(n => n > MOST)) return bad('past', 'Type at least 5 whole numbers up to 5,000, or leave this empty.');
+      const usual = Live.middle(past), far = past.find(n => Kitchen.odd(n, usual));
+      if (far && f.dataset.odd !== v('past')) {
+        f.dataset.odd = v('past');
+        return bad('past', `Is ${num(far)} right? The others are about ${num(usual)}. If it is right, save again.`);
+      }
       store.log = Kitchen.backdate(past.slice(-Live.RULE.recent), today());
     }
     const was = store.set, d = store.day;
@@ -715,7 +779,11 @@
       const i = pick;
       if (i == null || !count(n)) return;
       f.defaultValue = f.value;
-      pick = strip = null;
+      if (Kitchen.odd(n, Kitchen.progress(store.set, store.day.events)[i].size)) {
+        odd = n;
+        return draw();
+      }
+      pick = strip = odd = null;
       push({ k: 'ate', i, n });
       $(`[data-group="${i}"]`)?.focus({ preventScroll: true });
     },
@@ -725,7 +793,7 @@
       if (!count(n) || !n) return;
       f.defaultValue = f.value;
       paper = false;
-      store.day = { date: d.date, meals: d.meals, events: [], owed: d.owed, saved: saveCount(n, d) };
+      store.day = { date: d.date, meals: d.meals, events: [], owed: d.owed, saved: saveCount(n, { ...d, here: Kitchen.present(store.set, d.events) }) };
       save();
       draw();
     },
@@ -761,7 +829,7 @@
 
   function tapGroup(i) {
     const g = Kitchen.progress(store.set, store.day.events)[i];
-    strip = null;
+    strip = odd = null;
     pick = pick === i && g.state !== 'todo' ? null : i;
     if (phase() !== 'before' && g.state === 'todo') return push({ k: 'ate', i, n: real && taught() ? CAME[i] : null });
     decide();
@@ -771,28 +839,35 @@
     const s = store.set, d = store.day, trays = Math.ceil(d.meals / s.tray);
     if (!meals()) return;
     draw();
-    if (all) d.asking = d.wanted;
-    if (real) d.open = d.clock = s.open;
-    else {
-      const t = minute();
+    if (real) d.clock = s.open;
+    let t = s.open;
+    if (!real) {
+      t = minute();
       if (t > s.close - 5 || t < s.open - 60) return oops(`It is ${clock(t)}, and your lunch runs from ${clock(s.open)} to ${clock(s.close)}. Come back then, change your times, or practise first.`);
-      // Not every load was in, or not for long enough: ask what is hot, instead of guessing.
-      const load = Kitchen.firstLoads(s, store.log, d, t), soon = load.put > 0 && d.loadedAt + s.cook > t + 2;
-      if (d.asking == null && (d.behind || load.put < load.count || soon)) {
-        d.wanted = d.asking = load.hot;
-        if (soon) d.asking = Math.min(load.hot, (load.put - 1) * s.oven);
-        if (d.behind) d.asking = Math.min(load.hot, Kitchen.plan(s, store.log, d).hotBy(d.since, t));
+      // Not every load was in, or not for long enough: ask what is hot, instead of guessing. The first answer is what was confirmed.
+      const load = Kitchen.firstLoads(s, store.log, d, t);
+      const baking = load.ready > t + Kitchen.SLACK ? load.baking : 0;
+      if (all) d.asking = load.hot;
+      if (d.asking == null && (load.put < load.count || baking)) {
+        d.wanted = load.hot;
+        d.asking = load.done - baking;
+        if (!load.put && load.behind) d.asking = Math.min(load.hot, Kitchen.plan(s, store.log, d).hotBy(d.since, t));
         save();
         return draw();
       }
       if (d.asking != null) {
+        // A load that is still in the oven is not hot, but nobody has to call it either.
+        const inside = Math.max(0, Math.min(baking, load.done - d.asking));
+        const was = d.alone;
         d.cold = trays - d.asking;
         d.asking = null;
+        if (inside) d.events.push({ t: d.loadedAt, k: 'in', n: inside });
+        d.alone = Kitchen.alone(s, store.log, { ...d, cold: d.cold - inside });
+        d.moved = was != null && was !== d.alone;
       }
-      d.open = Math.floor(t);
       wake();
     }
-    d.checked = d.open;
+    begin(Math.floor(t));
     pick = null;
     save();
     draw(true);
@@ -805,9 +880,9 @@
     draw();
   }
   function undo() {
-    const events = store.day.events;
-    while (events.length && !own(events.at(-1))) events.pop();
-    const last = events.pop();
+    const events = store.day.events, base = store.day.base ?? 0;
+    while (events.length > base && !own(events.at(-1))) events.pop();
+    const last = events.length > base ? events.pop() : null;
     while (last?.k === 'out' && events.at(-1)?.k === 'out' && events.at(-1).t === last.t) events.pop(); // a whole load
     store.day.checked = minute();
     pick = null;
@@ -860,13 +935,24 @@
     leave,
     change() { view = 'set'; $('#scene').dataset.html = ''; draw(true); },
     cancel() { view = ''; draw(true); },
-    again() { newDay(); save(); draw(true); },
+    again(b) {
+      if (store.day.saved.date === today() && !twice(b, 'This replaces what you saved today. Press again.')) return;
+      newDay();
+      save();
+      draw(true);
+    },
     // Before lunch
     open: () => openDoors(false),
     planned: () => openDoors(true),
+    shut: () => set({ asking: null }),
     hotless: () => moreTrays(-1),
     hotmore: () => moreTrays(1),
-    loaded: b => set({ loaded: +b.dataset.n, loadedAt: minute() }),
+    // A tap within two minutes counts as on time.
+    loaded(b) {
+      const s = store.set, d = store.day, load = Kitchen.firstLoads(s, store.log, d, minute()), n = +b.dataset.n;
+      const due = load.next + (n - load.put - 1) * s.cook;
+      set({ loaded: n, loadedAt: minute() - due <= Kitchen.SLACK ? due : minute() });
+    },
     off: () => set({ off: true }),
     time: () => set({ timing: minute() }),
     untimed: () => set({ timing: null }),
@@ -894,7 +980,7 @@
     n(b) {
       const i = pick;
       push({ k: 'ate', i, n: +b.dataset.n });
-      pick = strip = null;
+      pick = strip = odd = null;
       draw();
       $(`[data-group="${i}"]`)?.focus({ preventScroll: true });
     },
@@ -910,6 +996,8 @@
       push({ k: 'out', i: first });
     },
     undo,
+    slow: () => set({ slow: true, keep: 'yes' }),
+    quick: () => set({ slow: false, keep: 'no' }),
     over() { pick = null; store.day.over = true; save(); draw(true); },
     later() { store.day.close = Math.min(store.set.close + 120, ends() + 10); decide(); set({}); },
     resume() {
@@ -961,13 +1049,14 @@
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (b?.dataset.group != null) return tapGroup(+b.dataset.group);
+    // The page changes under the thumb after a tap. A second tap that comes too fast was meant for what was there before.
+    const soon = e.timeStamp - tapped < 700;
+    if (b?.dataset.group != null) return soon ? undefined : tapGroup(+b.dataset.group);
     if (!b?.dataset.do) return;
     if (store.day && !quiet()) Stage.unlock();
-    // The button under a thumb changes after a tap. A second tap that comes too fast was meant for the old one.
     if (b.closest('#acts')) {
-      if (e.timeStamp - tapped < 700) return;
-      if (['in', 'no', 'one', 'loaded'].includes(b.dataset.do)) tapped = e.timeStamp;
+      if (soon) return;
+      if (!['hotless', 'hotmore'].includes(b.dataset.do)) tapped = e.timeStamp;
     }
     actions[b.dataset.do](b);
   });

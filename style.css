@@ -49,7 +49,7 @@ nav a[aria-current]{border-color:var(--ink)}
 .fuse i{display:block;height:100%;width:0;background:#fff;border-radius:3px;transition:width .3s linear}
 .acts{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;min-height:3.4rem}
 .call button{background:transparent;color:#fff;border-color:#fff;padding-inline:.85rem}
-.call button:hover{background:rgb(255 255 255/.16)}
+.call button:hover{background:rgb(0 0 0/.18)}
 .call button.main{background:#fff;color:var(--ink);font-size:1.25rem;padding:.8rem 1.25rem}
 .call button.main:hover{background:var(--cold-soft)}
 .first{flex:1 1 100%;display:grid;gap:.5rem}
@@ -76,7 +76,7 @@ nav a[aria-current]{border-color:var(--ink)}
 .round{width:3rem;height:3rem;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 .round::before{content:"";border-style:solid;border-width:9px 0 9px 15px;border-color:transparent transparent transparent var(--ink);margin-left:4px}
 .round.on::before{width:14px;height:16px;border-width:0 5px;border-color:var(--ink);margin:0}
-.plain{border-color:transparent;padding-inline:.4rem;text-decoration:underline;text-underline-offset:.2em;white-space:nowrap}
+.plain{border-color:transparent;padding-inline:.4rem;text-decoration:underline;text-underline-offset:.2em;max-width:100%}
 .rail{position:relative;flex:1}
 .rail input{width:100%;height:2.2rem;margin:0;accent-color:var(--ink);display:block;position:relative}
 #marks{position:absolute;inset:0 8px}
@@ -101,6 +101,8 @@ nav a[aria-current]{border-color:var(--ink)}
 .trays li,.k{position:relative;display:block;height:2.1rem;border:2px solid var(--grey);border-top:0;border-radius:0 0 6px 6px;background:var(--tile)}
 .trays li i{position:absolute;inset:auto 0 0;height:var(--fill,100%);background:var(--hot);border-radius:0 0 3px 3px;transition:height .3s linear}
 .trays .empty{border-color:var(--line)}
+.trays .next{border-color:var(--hot);background:transparent}
+.trays .next i{background:transparent}
 .trays .cold,.k.cold{border-color:var(--cold);background:var(--cold)}
 .trays .cold i{background:var(--cold)}
 /* A sealed tray wears its lid. */
@@ -113,6 +115,8 @@ nav a[aria-current]{border-color:var(--ink)}
 .legend span{display:inline-flex;gap:.5rem;align-items:center}
 .k{width:1.15rem;height:1rem;border-radius:0 0 4px 4px}
 .k.hot{background:var(--hot);border-color:var(--grey)}
+.k.next{border-color:var(--hot);background:transparent}
+body:not([data-phase=before]) .later-key{display:none}
 .k.oven{background:linear-gradient(to top,var(--hot) 50%,var(--cold-soft) 50%)}
 .real{margin-top:1rem;max-width:60em;font-size:.98rem;color:var(--soft)}
 .real b{color:var(--ink)}
@@ -183,7 +187,7 @@ select,input[type=text],input[type=number],input[type=time],textarea{font:inheri
 .step{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;flex:1 1 100%;font-size:1.1rem}
 .flag{background:var(--ink);color:#fff;padding:.35rem .9rem;border-radius:4px;display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:center;justify-content:space-between}
 .flag button{background:transparent;color:#fff}
-.flag button:hover{background:rgb(255 255 255/.16)}
+.flag button:hover{background:rgb(0 0 0/.18)}
 .flag :focus-visible{outline-color:#fff}
 button.plain{background:transparent}
 button.solid{background:var(--ink);color:#fff;font-size:1.2rem;padding:.8rem 1.4rem;justify-self:start}
@@ -323,6 +327,8 @@ code{font-size:.92em}
 .card{background:#fff;color:var(--ink);padding:1rem 1.1rem;margin-block:1rem;box-shadow:inset 0 0 0 2px var(--ink)}
 .card ol{margin:.6rem 0 .8rem;padding-left:1.4rem;list-style:decimal}
 .card table{border-collapse:collapse}
+.card table+table{margin-top:1rem}
+.card th[scope=col]{white-space:normal;min-width:4rem}
 .card th,.card td{border:1px solid var(--grey);padding:.35rem .6rem;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 .card .blank{min-width:6rem}
 /* The card on the first page, with the numbers that the cook would have written. */
@@ -339,4 +345,7 @@ code{font-size:.92em}
  .sheet main,.sheet .lunch,.sheet .scene{display:block;margin:0;padding:0}
  .card{box-shadow:none;margin:0;padding:0}
  .card .scroll{overflow:visible}
+ .card table{break-inside:avoid}
+ .card th,.card td{padding:.12rem .45rem;font-size:.85rem;line-height:1.35}
+ .card th[scope=col]{min-width:0}
 }
