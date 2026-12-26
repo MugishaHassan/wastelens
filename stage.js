@@ -39,17 +39,20 @@ const Stage = (() => {
     const low = Math.min(...counts);
     const high = Math.max(...counts);
     const more = past.length && Math.min(...StageLive.expect(past, k.meals)) > low;
-    const gone = away ? ` ${many(away, ...group)} ${away === 1 ? 'is' : 'are'} away today.` : '';
+    const gone = (away ? ` ${many(away, ...group)} ${away === 1 ? 'is' : 'are'} away today.` : '') + (k.told ? ` The school expects ${num(k.told)} today.` : '');
     const fed = `Your last ${counts.length} ${who} fed ${num(low)} to ${num(high)} people${more ? ', and more meals are ordered today' : ''}.${gone}`;
     // The last lunches on any day count too. Without this, the plan would look too low for the numbers beside it.
     const calm = (p.lately || []).filter(x => x <= -.15).length;
     const lull = calm ? ` ${calm === 1 ? 'One of your last lunches was' : 'Your last lunches were'} quieter than usual, and today may be too.` : '';
+    // The first trays may be fewer than ever came. That is no mistake: the others can still go in during lunch.
+    const less = !away && p.first < low;
     if (p.cold)
       return {
         fed,
         tone: 'cold',
         title: ready ? `${many(hot, 'tray')} hot. Keep ${num(p.cold)} cold.` : `Heat ${many(hot, 'tray')}. Keep ${num(p.cold)} cold.`,
-        why: `${fed}${lull} So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
+        why: `${fed}${lull} ${less ? `The ${p.cold === 1 ? 'cold tray' : num(p.cold) + ' cold trays'} can still go in once you see how many come.`
+          : `So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`}`,
       };
     const why = {
       new: 'WasteLens holds nothing back until it knows 5 past lunches.',

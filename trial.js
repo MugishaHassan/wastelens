@@ -79,9 +79,13 @@ const Trial = (() => {
       const c = city[x.d];
       x.strike = !!c && c[0] < .7 * c[1];
       x.year = +x.date.slice(0, 4) - (+x.date.slice(5, 7) < 8 ? 1 : 0);
+      x.covid = x.date > '2020-03-15';
     }
     return out;
   }
+  // The lunches of the test: the canteens kept apart, up to the day when Covid closed the schools. After that far more children stayed
+  // home, which would make any way of holding food back look better than it is.
+  const test = data => lunches(data).filter(x => x.half === 'new' && !x.strike && !x.covid);
 
   function sizes(x, o = {}) {
     const base = TN.school(x.name, x.usual), r = TN.rng(TN.hash(x.name) + 1);
@@ -127,6 +131,8 @@ const Trial = (() => {
     card: { left: 0, short: 0, days: 0 },
     once: { left: 0, short: 0 },
     back: { left: 0, short: 0 },
+    count: { left: 0, short: 0 },
+    counted: { left: 0, short: 0 },
   });
 
   function add(t, x, kitchen, o, rules = ['low', 'eye', 'back', 'once', 'live', 'every', 'recount', 'few', 'careful', 'card', 'best']) {
@@ -188,7 +194,7 @@ const Trial = (() => {
     return [held, w.left, w.short, w.cold, a.left, a.short, l.left, l.short, p.left, p.short, c.left, c.short, e.left, e.short];
   }
 
-  return { KITCHEN, USUAL, copied, lunches, sizes, hours, start, one, others, brief, blank, add, iso };
+  return { KITCHEN, USUAL, copied, lunches, test, sizes, hours, start, one, others, brief, blank, add, iso };
 })();
 if (typeof module !== 'undefined')
   module.exports = Trial;

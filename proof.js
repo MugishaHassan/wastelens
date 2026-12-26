@@ -8,8 +8,12 @@
   const extra = (t, r) => t[r].short - t.all.short; // more people without a meal than if everything had been heated first
   const million = (t, r) => 1e6 * extra(t, r) / t.eaten;
   const bad = (t, r) => million(t, r) > 1000 ? ' class="bad"' : '';
+  const cut = (t, r) => {
+    const v = fewer(t, r);
+    return Math.abs(v) < .5 ? '0%' : (v > 0 ? '−' : '+') + Math.abs(v).toFixed(0) + '%';
+  };
 
-  // Meals left over from every 100, year by year.
+  // Meals left over from every 100, year by year. The two Covid years are shown, but they are not part of the test.
   const years = Object.entries(RESULTS.main.years);
   const top = Math.max(...years.map(([, t]) => percent(t.all.left, t.meals)));
   $('#years').innerHTML = `<div class="dayhead" role="row"><span role="columnheader">School year</span>
@@ -17,7 +21,7 @@
     + years.map(([y, t]) => {
       const ours = percent(t.live.left, t.meals), usual = percent(t.all.left, t.meals);
       return `<div class="row" role="row" title="${num(t.lunches)} lunches, ${num(t.meals)} meals ordered, ${fewer(t).toFixed(0)}% fewer left over">
-        <span class="date" role="rowheader">${y} to ${(+y + 1) % 100}</span>
+        <span class="date" role="rowheader">${y} to ${(+y + 1) % 100}${y === '2020' || y === '2021' ? '*' : ''}</span>
         <span class="bell" aria-hidden="true" style="--a:${ours / top * 100}%;--b:${usual / top * 100}%">
           <i class="bar"></i><i class="dot usual"></i><i class="dot ours"></i></span>
         <span class="n" role="cell">${usual.toFixed(1)}</span><span class="n" role="cell">${ours.toFixed(1)}</span></div>`;
@@ -41,16 +45,29 @@
   // On how many of the days somebody has to count the people.
   const days = t => 'days' in t ? percent(t.days, main.lunches).toFixed(0) + '%' : 'none';
   const wayLine = k => `<tr${['live', 'card', 'every'].includes(k) ? ' class="us"' : ''}><th scope="row">${WAYS[k]}</th>
-    <td>${num(main[k].left)}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
+    <td>${num(main[k].left)}</td><td>${k === 'all' ? '' : fewer(main, k).toFixed(0) + '%'}</td><td${bad(main, k)}>${num(extra(main, k))}</td><td>${k === 'best' ? '' : days(main[k])}</td></tr>`;
   $('#ways').innerHTML = `<caption>The main test, twelve ways. All of them start with the same guess from past lunches.</caption>
-    <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
+    <thead><tr><td></td><th scope="col">Hot meals left over</th><th scope="col">Fewer left over</th><th scope="col">More people without lunch</th><th scope="col">Days when somebody has to count</th></tr></thead>
     <tbody>${Object.keys(WAYS).map(wayLine).join('')}</tbody>`;
+
+  // If the school counts its children in the morning. The count is usually 5% off, or 10%.
+  const COUNTS = [
+    ['Heat for the count and one tray more, and nobody looks again', 'count'],
+    ['The same, and heat more when the counter runs low', 'counted'],
+    ['WasteLens with the count', 'live'],
+    ['WasteLens with the count, if the cook counts every day', 'every'],
+    ['WasteLens without it', 'live', main],
+  ];
+  $('#counts').innerHTML = `<caption>The main test, if the school also counts its children in the morning</caption>
+    <thead><tr><td></td><th scope="colgroup" colspan="2">Count is 5% off</th><th scope="colgroup" colspan="2">Count is 10% off</th></tr>
+      <tr><td></td>${'<th scope="col">Left over</th><th scope="col">People without lunch</th>'.repeat(2)}</tr></thead>
+    <tbody>${COUNTS.map(([name, r, t]) => `<tr${name.startsWith('WasteLens') ? ' class="us"' : ''}><th scope="row">${name}</th>${[t || RESULTS.told.every, t || RESULTS.told10.every].map(t =>
+      `<td>${cut(t, r)}</td><td${bad(t, r)}>${num(extra(t, r))}</td>`).join('')}</tr>`).join('')}</tbody>`;
 
   // Other kitchens, and the main test when things go wrong. The names are those in tests/nantes-run.cjs.
   const KITCHENS = {
     main: 'Main test',
-    present: 'No class is ever away',
-    strict: 'The strictest test: no class is ever away, and no Covid years',
+    present: 'The strictest test: no class is ever away',
     oven3: 'Three trays at once',
     slow30: '30 minutes to heat',
     slow45: '45 minutes to heat',
@@ -74,11 +91,6 @@
     dead0: 'The phone stops when the doors open',
     bad: 'A bad day: late answers, late taps, slow trays, 3 meals in 100 never tapped',
     badknown: 'The same habits, once WasteLens has learned them',
-  };
-
-  const cut = (t, r) => {
-    const v = fewer(t, r);
-    return Math.abs(v) < .5 ? '0%' : (v > 0 ? '−' : '+') + Math.abs(v).toFixed(0) + '%';
   };
 
   const RIVALS = { live: 'On a phone', card: 'On paper', recount: 'With a pencil' };
@@ -131,8 +143,11 @@
   const usualKitchen = () => Object.keys(Trial.KITCHEN).every(k => kit[k] === Trial.KITCHEN[k]);
   const standard = () => o.rush === Trial.USUAL.rush && o.answer === Trial.USUAL.answer && usualKitchen();
 
+  let began = 0;
   function show(t, done) {
+    const spent = (performance.now() - began) / 1000, left = Math.round(spent * (main.lunches - t.lunches) / t.lunches / 5) * 5;
     $('#count').textContent = num(t.lunches) + ' lunches';
+    $('#wait').textContent = done || t.lunches < main.lunches / 30 || !left ? '' : `About ${left} seconds left.`;
     $('#bar').value = t.lunches;
     let text = 'Loading the city data.';
     if (t.lunches)
@@ -153,8 +168,7 @@
     const code = `importScripts(${['live.js', 'line.js', 'trial.js', 'data/nantes.js'].map(at).join()});
       const work = ${work};
       onmessage = e => {
-        const list = Trial.lunches(NANTES).filter(x => x.half === 'new' && !x.strike);
-        work(list, ...e.data, t => postMessage(t));
+        work(Trial.test(NANTES), ...e.data, t => postMessage(t));
         postMessage(null);
       };`;
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
@@ -182,7 +196,7 @@
   async function here(total) {
     if (typeof NANTES === 'undefined')
       await script('data/nantes.js');
-    const list = Trial.lunches(NANTES).filter(x => x.half === 'new' && !x.strike);
+    const list = Trial.test(NANTES);
     for (let i = 0; i < list.length;) {
       const stop = performance.now() + 40;
       while (i < list.length && performance.now() < stop)
@@ -209,6 +223,7 @@
     b.disabled = true;
     b.textContent = 'Running';
     let total = Trial.blank();
+    began = performance.now();
     show(total);
     try {
       try {

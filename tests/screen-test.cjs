@@ -41,7 +41,7 @@ const parts={
   const p=await b.page(1280,800);await p.goto(base);await p.clock.install()
   assert.equal(await text(p,'#title-year'),'One school year, 122 lunches');assert.match(await text(p,'#most'),/On 88 of these days WasteLens said before lunch: heat everything, nobody has to tap\. On the other 34 .*On 13 of those, trays stayed cold: 27 in all/s);assert.match(await text(p,'#sum'),/964 .*not 1,234/s);assert.match(await text(p,'#rivals'),/left 583, but 179 children got no lunch.*pencil after each class left 964/s)
   // The paper card, filled in for the lunch on the page: the same trays go in as in the replay.
-  assert.deepEqual(await p.$$eval('#paper-card .pen',x=>x.map(e=>+e.textContent)),[23,44,60,86,109,133]);assert.equal(await p.$$eval('#paper-card .goes',x=>x.length),2);assert.match(await text(p,'#paper'),/On the 39,091 test lunches the card left \d\d\.\d% fewer/)
+  assert.deepEqual(await p.$$eval('#paper-card .pen',x=>x.map(e=>+e.textContent)),[23,44,60,86,109,133]);assert.equal(await p.$$eval('#paper-card .goes',x=>x.length),2);assert.match(await text(p,'#paper'),/On the [\d,]+ test lunches the card left \d\d\.\d% fewer/)
   assert.equal(await p.$$eval('#lunches tr',r=>r.length),123);assert.equal(await p.$$eval('#lunches tr',r=>[...r].slice(1).reduce((a,x)=>a+ +x.cells[4].textContent,0)),964,'the table adds up')
   const was=await text(p,'#that');await p.focus('#lunch');await p.keyboard.press('ArrowRight');assert.notEqual(await text(p,'#that'),was,'arrow keys choose a day')
   const strip=p.locator('#strip'),box=await strip.boundingBox();await strip.click({position:{x:box.width-4,y:60}});assert.match(await text(p,'#that'),/^Fri 4 Jul/);await p.click('[data-do=that]');assert.match(await text(p,'#where'),/4 July 2014/)
@@ -84,8 +84,8 @@ const parts={
   assert(calls>0,'the cook was called');assert.match(await text(p,'#say'),/stayed cold|Every tray/);assert((await text(p,'#why')).includes(ate+' people ate'));await check(p,'after lunch')
   assert.match(await text(p,'.fields+.small'),/Taps alone miss second helpings/);await p.fill('#left','900');await p.press('#left','Tab');const [,heated]=/Only (\d+) meals were heated/.exec(await text(p,'#oops'));assert.equal(await p.inputValue('#left'),'')
   await p.fill('#left',String(heated-ate));await p.press('#left','Tab');assert.match(await text(p,'.fields+.small'),/Every meal that is gone was tapped\. WasteLens adds 3 for every 100 taps\. Count the leftovers after 2 more lunches/)
-  await p.fill('#dry','2');await p.press('#dry','Tab');await p.check('[name=fate][value=given]');assert.match(await text(p,'.ask p'),/meals that were never heated will still be eaten/);await p.click('[data-do=save]')
-  assert.match(await text(p,'#say'),/^Saved\. Next Friday, keep \d cold\.$/);assert.match(await text(p,'#scene'),new RegExp(`Friday 8 January.*${ate+2} people came and 240 meals were ordered`,'s'));await check(p,'saved')
+  await p.fill('#dry','2');await p.press('#dry','Tab');await p.check('[name=fate][value=given]');assert.match(await text(p,'.ask p'),/meals that were never heated can still be eaten/);await p.click('[data-do=save]')
+  assert.equal(await text(p,'#say'),'Saved. Order more next Friday.');assert.match(await text(p,'#why'),/2 people got no lunch\. If 240 meals are ordered again, heat every tray/);assert.match(await text(p,'#scene'),new RegExp(`Friday 8 January.*${ate+2} people came and 240 meals were ordered`,'s'));await check(p,'saved')
   assert.match(await text(p,'#records'),/Fri 8 Jan/);assert((await text(p,'#records')).includes(String(ate+2)));assert.match(await text(p,'#records'),/(\d+) meals were never heated: \1 given away\./);const [d]=await Promise.all([p.waitForEvent('download'),p.click('[data-do=csv]')]);assert.match(fs.readFileSync(await d.path(),'utf8'),new RegExp(`2027-01-08,240,${ate+2},\\d+,\\d,given away`))
   await p.click('[data-do=erase]');await p.click('[data-do=erase]');assert.equal(await p.evaluate(()=>localStorage.length),0)
  },
@@ -115,18 +115,26 @@ const parts={
   await p.clock.runFor(75*60000);assert.equal(await p.evaluate(()=>beeps),0,'and it never rings');assert.equal(await text(p,'#say'),'How many hot meals are left?');await check(p,'calm end')
   await p.click('[data-do=save]');assert.match(await text(p,'#oops'),/Write how many hot meals are left over/);await p.fill('#left','9');await p.press('#left','Tab');await p.click('[data-do=save]')
   const r=await log();assert.equal(r.n,201);assert.equal(r.cold,0);assert.match(await text(p,'#scene'),/Every tray was heated.*Most days end like this\. The saving comes on quiet days/s);await check(p,'calm saved')
-  // The next Friday nobody writes anything down. On Monday the leftovers can still be typed in, and no number is made up.
-  await p.clock.pauseAt(new Date(2027,0,15,11,50));await p.reload();await p.clock.runFor(1500);await p.fill('#meals','210');await p.press('#meals','Tab')
+ },
+ async calmnext(b,base){
+  // On another ordinary Friday nobody writes anything down. On Monday the leftovers can still be typed in, and no number is made up.
+  const p=await b.page(390,844),log=()=>p.evaluate(()=>JSON.parse(localStorage['wastelens.kitchen.3']).log.at(-1)?.date);await p.clock.install({time:new Date(2027,0,15,11,50)});await setUp(p,base);await p.reload();await p.clock.runFor(1500);await p.fill('#meals','210');await p.press('#meals','Tab');const before=await log()
   // No load was confirmed, so WasteLens does not say that the food is hot. It asks once.
   await p.evaluate(()=>beeps=0);await p.clock.runFor(11*60000);assert.equal(await p.getAttribute('body','data-phase'),'before');assert.equal(await text(p,'#say'),'Are all 21 trays hot?');const rang=await p.evaluate(()=>beeps);await check(p,'are they hot');await p.click('[data-do=planned]');assert.equal(await text(p,'#say'),'Nobody has to tap today');assert(rang>=3)
-  await p.clock.runFor(90*60000);assert.equal((await log()).date,'2027-01-08')
-  await p.clock.pauseAt(new Date(2027,0,18,9,0));await p.reload();await p.clock.runFor(1500);assert.match(await text(p,'#scene'),/How many hot meals were left over on Friday 15 January\?/);await check(p,'the calm lunch before');await p.fill('#owed','12');await p.press('#owed','Tab');assert.deepEqual([(await log()).date,(await log()).n],['2027-01-15',198])
+  await p.clock.runFor(90*60000);assert.equal(await log(),before);assert.notEqual(before,'2027-01-15')
+  await p.clock.pauseAt(new Date(2027,0,18,9,0));await p.reload();await p.clock.runFor(1500);assert.match(await text(p,'#scene'),/How many hot meals were left over on Friday 15 January\?/);await check(p,'the calm lunch before');await p.fill('#owed','12');await p.press('#owed','Tab');assert.equal(await log(),'2027-01-15');assert.equal(await p.evaluate(()=>JSON.parse(localStorage['wastelens.kitchen.3']).log.at(-1).n),198)
  },
  async forgotten(b,base){
-  // A lunch that was opened on Friday and never saved is still there on Monday, and it is over.
+  // A lunch that was counted on Friday and never saved: on Monday it is a box on the page of the new day, which rings for its own loads.
   const p=await b.page(1280,800);await early(p,base,new Date(2027,0,8,11,58));await p.fill('#meals','240');await p.press('#meals','Tab');await doors(p);await p.clock.runFor(5*60000);await p.click('[data-group="0"]');await p.click('.picks [data-n="20"]')
-  await p.clock.pauseAt(new Date(2027,0,11,9,0));await p.reload();await p.clock.runFor(1500);assert.equal(await text(p,'#say'),"Friday's lunch was not saved");await check(p,'old lunch');await p.click('[data-do=save]');assert.match(await text(p,'#records'),/Fri 8 Jan/)
-  await p.click('[data-do=again]');assert.match(await text(p,'#why'),/last 9 lunches|last 8 lunches/);assert.equal(await p.getAttribute('body','data-phase'),'before')
+  await p.clock.pauseAt(new Date(2027,0,11,9,0));await p.reload();await p.clock.runFor(1500)
+  assert.match(await text(p,'#say'),/^Heat \d+ trays/);assert.match(await text(p,'.paper'),/Friday's lunch was not saved\. From your taps, about \d+ people came/);await check(p,'old lunch');assert.equal(await p.isVisible('[data-do=open]'),false,'the doors can be opened from an hour before lunch')
+  assert.match(await text(p,'#why'),/Put the first of \d loads in at 11:00/,'the loads of the new day are not late');await p.clock.pauseAt(new Date(2027,0,11,11,0,30));assert.match(await text(p,'#say'),/^Put 6 trays in now$/);await p.click('[data-do=keepold]')
+  assert.match(await text(p,'#records'),/Fri 8 Jan/);assert.equal(await p.isVisible('[data-do=keepold]'),false);assert.equal(await p.getAttribute('body','data-phase'),'before')
+  // A number that is typed in counts instead of the taps, and a day without lunch can be answered too.
+  await p.evaluate(()=>localStorage.clear());await p.close();const q=await b.page(390,844);await q.clock.install({time:new Date(2027,0,8,11,30)});await setUp(q,base);await q.clock.pauseAt(new Date(2027,0,11,9,0));await q.reload();await q.clock.runFor(1500);assert.match(await text(q,'#scene'),/How many people ate on Friday 8 January\?/)
+  await q.click('[data-do=nolunch]');assert.equal(await q.isVisible('#owed'),false);await q.reload();await q.clock.runFor(1500);assert.equal(await q.isVisible('#owed'),false)
+  await q.clock.pauseAt(new Date(2027,0,16,11,0,30));await q.reload();await q.clock.runFor(1500);assert.equal(await text(q,'#say'),'No lunch today');assert.match(await text(q,'#why'),/You serve no lunch on Saturdays/);await check(q,'a day without lunch');await q.click('[data-do=on]');assert.match(await text(q,'#say'),/^Put \d trays in now$/)
  },
  async late(b,base){
   // WasteLens is opened ten minutes before the doors. Nineteen trays need more than an hour.
@@ -195,12 +203,12 @@ const parts={
  async shortday(b,base){
   // Three hundred people come for 210 meals. The page says so, and does not call it an ordinary day.
   const p=await b.page(360,640);await p.clock.install({time:new Date(2027,0,8,11,58)});await setUp(p,base);await p.fill('#meals','240');await p.press('#meals','Tab');await check(p,'before lunch on a narrow phone');await p.fill('#meals','210');await p.press('#meals','Tab');await doors(p)
-  for(let i=0;i<10;i++){await p.click(`[data-group="${i}"]`);await p.click('.picks [data-do=more]');await p.click('.picks [data-n="30"]')}await p.click('[data-do=over]');assert.match(await text(p,'#why'),/90 people got no lunch/);await p.fill('#left','0');await p.press('#left','Tab');await p.click('[data-do=save]');assert.match(await text(p,'#scene'),/90 people got no lunch\. Order more next Friday/);assert.doesNotMatch(await text(p,'#scene'),/Most days end like this/)
+  for(let i=0;i<10;i++){await p.click(`[data-group="${i}"]`);await p.click('.picks [data-do=more]');await p.click('.picks [data-n="30"]')}await p.click('[data-do=over]');assert.match(await text(p,'#why'),/90 people got no lunch/);await p.fill('#left','0');await p.press('#left','Tab');await p.click('[data-do=save]');assert.match(await text(p,'#scene'),/90 people got no lunch\./);assert.equal(await text(p,'#say'),'Saved. Order more next Friday.');assert.doesNotMatch(await text(p,'#scene'),/Most days end like this/)
  },
  async printcard(b,base){
   // A paper count remembers that classes were away. A big kitchen gets a card that fits on the page.
   const p=await b.page(390,844);await early(p,base,new Date(2027,0,8,10,55));await p.fill('#meals','234');await p.press('#meals','Tab');assert.match(await text(p,'.rules'),/One tray is not full: it holds 4 meals\. Heat that one first/);for(const i of [3,7]){await p.click(`[data-group="${i}"]`);await p.click('[data-do=away]')}
-  await p.click('[data-do=card]');await p.fill('#ate','170');await p.press('#ate','Tab');const r=await p.evaluate(()=>JSON.parse(localStorage['wastelens.kitchen.3']).log.at(-1));assert.deepEqual([r.n,r.here],[170,.8]);await p.evaluate(()=>localStorage.clear());await p.close()
+  await p.click('[data-do=card]');assert.match(await text(p,'.card'),/Paper card for Friday 8 January[^]*Heat \d+ trays before the doors open[^]*over \d+/);await p.click('[data-do=french]');assert.match(await text(p,'.card'),/Fiche papier du vendredi 8 janvier[^]*Réchauffez \d+ bacs[^]*Après 1[23] h \d\d[^]*Bac froid 1[^]*plus de \d+/);assert.doesNotMatch(await text(p,'.card [lang=fr]'),/tray|over|cold|After/);await check(p,'French card');await p.click('[data-do=french]');await p.fill('#ate','170');await p.press('#ate','Tab');const r=await p.evaluate(()=>JSON.parse(localStorage['wastelens.kitchen.3']).log.at(-1));assert.deepEqual([r.n,r.here],[170,.8]);await p.evaluate(()=>localStorage.clear());await p.close()
   const q=await b.page(718,1000);await q.clock.install({time:new Date(2027,0,8,9,0)});await q.goto(base+'kitchen.html');await names(q,GROUPS(40));await past(q,'820, 700, 760, 690, 805, 740, 715, 700');await q.click('form .solid');await q.fill('#meals','880');await q.press('#meals','Tab');await q.click('[data-do=card]');const n=await q.$$eval('.card table',t=>t.length);assert(n>1,'more than six cold trays need a second table: '+n)
   await q.emulateMedia({media:'print'});assert(await q.$$eval('.card table',t=>t.every(x=>x.getBoundingClientRect().right<=innerWidth)),'every column is on the page')
  },
@@ -253,7 +261,12 @@ const parts={
  async proof(b,base){
   const p=await b.page(1280,800);await p.goto(base+'proof.html');await check(p,'proof');const main=await p.evaluate(()=>RESULTS.main.every),n=x=>x.toLocaleString('en')
   const words=await p.evaluate(()=>document.querySelector('main').textContent);for(const x of [n(main.lunches)+' real lunches',n(main.low.short-main.all.short),(main.live.short-main.all.short)+' more people found no meal left, among '+n(main.eaten),(100*main.live.left/main.meals).toFixed(1)+' of every 100, not '+(100*main.all.left/main.meals).toFixed(1),n(main.card.left)])assert(words.includes(x),'the page does not say '+x)
-  await p.click('#run');await wait(p,'#found','matches the published result exactly',70000);assert.equal(await text(p,'#count'),n(main.lunches)+' lunches')
+  const told=await p.evaluate(()=>RESULTS.told.every),counts=await p.$$eval('#counts tbody tr',x=>x.map(r=>[...r.cells].map(c=>c.textContent)));assert.equal(counts.length,5);assert.equal(counts[0][2],n(told.count.short-told.all.short));assert.equal(counts[2][2],n(told.live.short-told.all.short));assert(words.includes(counts[0][2]+' people get no lunch'))
+  // The year chart: one line for each school year, with two dots apart on a real scale. Also on a phone.
+  for(const width of [1280,390]){await p.setViewportSize({width,height:800});const rows=await p.$$eval('#years .row',x=>x.map(r=>{const at=s=>r.querySelector(s).getBoundingClientRect();return {left:at('.date').left,top:at('.date').top,scale:at('.bell').width,apart:at('.usual').left-at('.ours').left}}))
+   assert.equal(rows.length,await p.evaluate(()=>Object.keys(RESULTS.main.years).length));assert(rows.every((r,i)=>r.left===rows[0].left&&r.scale>80&&r.apart>0&&(!i||r.top>rows[i-1].top)),'the year chart fell apart at '+width+': '+JSON.stringify(rows[0]))}
+  await p.setViewportSize({width:1280,height:800})
+  await p.click('#run');await wait(p,'#wait','seconds left',40000);await wait(p,'#found','matches the published result exactly',90000);assert.equal(await text(p,'#count'),n(main.lunches)+' lunches');assert.equal(await p.locator('#wait').innerText(),'')
   await p.fill('[name=cook]','0');await p.click('#run');assert.match(await text(p,'#found'),/Minutes to heat must be a whole number from 1 to 120/)
  },
  async offline(b,base){
@@ -310,6 +323,43 @@ const parts={
   await p.click('[data-do=loaded]');await p.fill('#meals','210');await p.press('#meals','Tab');assert.match(await text(p,'#why'),/Nobody has to tap/);await p.click('[data-do=hotless]');await p.click('[data-do=hotless]');assert.equal(await say(),'Heat 19 trays. Keep 2 cold.');assert.match(await text(p,'#why'),/You keep 2 cold, so tap each group during lunch/);assert.doesNotMatch(await text(p,'#why'),/Nobody has to tap/);await p.evaluate(()=>localStorage.clear());await p.close()
   // A very small kitchen: one tray.
   const q=await b.page(390,844);await q.clock.install({time:at(10,50)});await q.goto(base+'kitchen.html');await q.fill('[name=tray]','30');await names(q,'A, 5\nB, 6');await past(q,'9 10 11 10 9');await q.click('form .solid');assert.equal(await text(q,'#say'),'Heat the tray');await q.evaluate(()=>localStorage.clear())
+ },
+ // What a tester found on 26 December: each of these went wrong once.
+ async fixes(b,base){
+  const KEY='wastelens.kitchen.3',at=(d,h,m,s=0)=>new Date(2027,0,d,h,m,s),store=p=>p.evaluate(k=>JSON.parse(localStorage[k]),KEY),high=p=>p.evaluate(()=>scrollY),down=p=>p.evaluate(()=>scrollTo({top:900,behavior:'instant'}))
+  const under=(p,name)=>p.evaluate(n=>{const o=document.querySelector('#oops'),f=document.querySelector(`[name=${n}]`).closest('label').getBoundingClientRect(),r=o.getBoundingClientRect();return r.height>0&&r.top>=f.top&&r.top-f.bottom<90&&r.bottom<=innerHeight&&r.top>=0},name)
+  const p=await b.page(360,640);await p.clock.install({time:at(8,10,50)});await p.goto(base+'kitchen.html')
+  // The reason stands beside the wrong field, not at the end of the form.
+  for(const [name,value,why] of [['tray','0',/from 1 to 500/],['cook','',/from 1 to 240/],['oven','99',/from 1 to 60/],['open','',/when the doors open/],['close','',/when the last group is served/]]){
+   const f=p.locator(`[name=${name}]`),was=await f.inputValue();await f.fill(value);await p.click('form .solid');assert.match(await text(p,'#oops'),why);assert(await under(p,name),name+': the reason is not beside the field');await f.fill(was)}
+  await check(p,'a wrong field');for(const d of await p.$$('[name=days]:checked'))await d.uncheck();await p.click('form .solid');assert.match(await text(p,'#oops'),/at least one day/);for(const d of [1,2,3,4,5])await p.check(`[name=days][value="${d}"]`)
+  // A list that cannot be read, then one that can: the old message goes away. A new group gets a name that is free.
+  await names(p,'Reds\nBlues, 20');assert.match(await text(p,'#oops'),/Write "Reds"/);await names(p,GROUPS(10));assert.doesNotMatch(await text(p,'#scene'),/Write "Reds"/);await p.fill('#rows li:nth-child(3) [name=gname]','Class 11');await p.click('[data-do=addgroup]');assert.equal(await p.inputValue('#rows li:last-child [name=gname]'),'Class 12')
+  await p.click('#rows li:last-child [data-do=ungroup]');await past(p,'212, 205, 221, 198, 216, 209, 214, 203');await p.click('form .solid')
+  // Every button that changes the page shows the new instruction.
+  assert.equal(await high(p),0,'after saving');for(const [go,back] of [['change','cancel'],['practise','leave'],['off','on']]){await p.clock.runFor(800);await down(p);await p.click(`[data-do=${go}]`);assert.equal(await high(p),0,go);await p.clock.runFor(800);await p.click(`[data-do=${back}]`);assert.equal(await high(p),0,back)}
+  // A class that is away stays away when only its name is corrected, and so does "No lunch today".
+  await p.click('[data-group="2"]');await p.click('[data-do=away]');await p.click('[data-do=change]');await p.fill('#rows li:nth-child(3) [name=gname]','Class 3b');await p.click('form .solid');assert.match(await text(p,'[data-group="2"]'),/Class 3b\s*away today/)
+  await p.click('[data-do=off]');await p.click('[data-do=change]');await p.fill('[name=spare]','4');await p.click('form .solid');assert.equal(await text(p,'#say'),'No lunch today');await p.click('[data-do=on]')
+  // The school counted this morning: fewer trays go in, and an empty box brings the old plan back.
+  const cold=async()=>+(/Keep (\d+) cold/.exec(await text(p,'#say'))?.[1]??0);await p.fill('#meals','230');await p.press('#meals','Tab');const before=await cold();await p.fill('#expect','150');await p.press('#expect','Tab');assert.match(await text(p,'#why'),/The school expects 150 today/);assert(await cold()>before,'a low count keeps more trays cold')
+  await check(p,'a morning count');await p.fill('#expect','900');await p.press('#expect','Tab');assert.match(await text(p,'.answers'),/Is 900 right\?/);await p.fill('#expect','');await p.press('#expect','Tab');assert.equal(await cold(),before);await p.fill('#expect','150');await p.press('#expect','Tab');assert.equal((await store(p)).day.expect,150)
+  // Every group is away: no food for nobody.
+  for(let i=0;i<10;i++)if(i!==2){await p.click(`[data-group="${i}"]`);await p.click('[data-do=away]')}assert.equal(await text(p,'#say'),'Is there no lunch today?');await check(p,'all groups away');await p.evaluate(()=>localStorage.clear());await p.close()
+  // A call for three trays that grew to more while they went in: the cook can say how many really are in.
+  const q=await b.page(390,844);await q.clock.install({time:at(8,10,50)});await setUp(q,base);const s=await store(q);s.day={date:'2027-01-08',meals:240,open:720,checked:763,base:0,cold:4,hot:null,owed:null,since:650,events:[[728,21],[735,22],[742,24],[749,19],[756,19]].map(([t,n],i)=>({t,k:'ate',i,n})).concat({t:762,k:'call',n:3},{t:763,k:'ate',i:5,n:22})}
+  await q.evaluate(([k,v])=>{localStorage[k]=v},[KEY,JSON.stringify(s)]);await q.clock.pauseAt(at(8,12,44));await q.reload();await q.clock.runFor(1100);assert.equal(await text(q,'#say'),'Heat 4 trays now');assert.match(await text(q,'#acts'),/Only 3 are in/);await check(q,'a call that grew')
+  await q.click('#acts button:has-text("Only 3 are in")');let day=(await store(q)).day;assert.equal(day.events.findLast(e=>e.k==='in').n,3)
+  // No tray is hot a minute after it went in.
+  await q.click('#ovens button');assert.match(await text(q,'#ovens'),/Tap again if it is/);assert(!(await store(q)).day.events.some(e=>e.k==='out'))
+  // The second tap of a double tap on a class does not press "Fewer" in the box that has just opened.
+  await q.click('[data-group="7"]');const first=await text(q,'.picks [data-n]');await q.evaluate(()=>document.querySelector('.picks [data-do=less]').click());assert.equal(await text(q,'.picks [data-n]'),first);await q.clock.runFor(800);await q.click('.picks [data-do=less]');assert.notEqual(await text(q,'.picks [data-n]'),first);await q.evaluate(()=>localStorage.clear());await q.close()
+  // Taps and leftovers that cannot both be right.
+  const t=await b.page(390,844);await early(t,base,at(8,11,58));await t.fill('#meals','210');await t.press('#meals','Tab');await doors(t);for(let i=0;i<10;i++){await t.click(`[data-group="${i}"]`);await t.click('.picks [data-n="21"]')}
+  await t.click('[data-do=over]');await t.fill('#left','40');await t.press('#left','Tab');assert.match(await text(t,'.answers'),/Is 40 right\? You tapped 210 people, but then only 170 meals are gone/);await t.fill('#left','3');await t.press('#left','Tab');assert.equal(await t.locator('.answers').count(),0);await t.evaluate(()=>localStorage.clear());await t.close()
+  // Setting up on a Saturday: the form asks about Mondays, and there is lunch today all the same.
+  const w=await b.page(1280,800);await w.clock.install({time:at(9,10,50)});await w.goto(base+'kitchen.html');assert.match(await text(w,'.weeks legend'),/on your last Mondays/);assert(await w.isChecked('[name=days][value="6"]'));assert(!await w.isChecked('[name=days][value="0"]'));await names(w,GROUPS(10));await past(w,'212, 205, 221, 198, 216, 209, 214, 203');await w.check('[name=daily]');await w.click('form .solid')
+  assert.match(await text(w,'#say'),/^Heat \d+ trays/);await w.fill('#meals','220');await w.press('#meals','Tab');assert.match(await text(w,'#why'),/can still go in once you see how many come/,'fewer trays than people ever came is explained')
  },
  async phones(b,base){
   for(const w of [320,375,768])for(const f of ['index.html','index.html#play','kitchen.html','proof.html']){const p=await b.page(w,760);await p.goto(base+f);await check(p,f+' at '+w);await p.close()}

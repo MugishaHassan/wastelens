@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WasteLens: keep the spare food cold until the lunch line needs it</title>
-<meta name="description" content="WasteLens tells a canteen cook when to heat each tray. It holds some back, watches the lunch line and calls the rest at the last safe minute. Tested on 39,091 real school lunches.">
+<meta name="description" content="WasteLens tells a canteen cook when to heat each tray. It holds some back, watches the lunch line and calls the rest at the last safe minute. Tested on 33,101 real school lunches.">
 <meta name="theme-color" content="#1d5e9e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -45,9 +45,11 @@
  </section>
 
  <section class="claim">
-  <p class="huge">Replayed on 39,091 real lunches: 8 to 20% fewer hot meals left over.</p>
-  <p><b>It saves most where whole classes are often away.</b> 20% is the main test. 8% is the strictest one, without the Covid years, and with no class ever away. <b>The saving comes from quiet days.</b> At 1 lunch in 14 some trays stay sealed to the end: about 28 meals each time, enough for a whole class. In all, 4.4 of every 100 meals are left over, not 5.5. On 82% of the days the cook has nothing to tap. The risk: 8 more people found no meal left, among 6,807,978 who ate, if every class is counted. No real kitchen has used WasteLens yet. <a href="proof.html">See the proof, or run it again yourself</a></p>
-  <p><b>Some canteens already do this by hand.</b> In <a href="https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/">Couëron</a>, a French town, the head of school catering says that one or two trays are set aside when service starts, and heated at the last moment if needed. On these lunches, two cold trays every day saved 12%, but 2,456 more people got no meal. WasteLens says how many trays today, and which minute is the last.</p>
+  <p class="huge">Replayed on 33,101 real lunches: 15% fewer hot meals left over.</p>
+  <p><b>Almost half of all the spare meals are left on a few quiet days:</b> 44% of them on 15 days out of 100. WasteLens finds those days before lunch, and asks for work only then. On the other days it says: heat everything. At a typical canteen it saves 30 to 100 meals a year, and in the whole city 12 to 170 a day.</p>
+  <p><b>The risk:</b> 5 more people found no meal left, among 5,693,075 who ate, if every class is counted. <b>How sure it is:</b> the classes and the oven are guesses. If no class is ever away, the cut is 8%. No real kitchen has used WasteLens yet. <a href="proof.html">See the proof, or run it again yourself</a></p>
+  <p><b>Why not count the children in the morning?</b> Do, if the school can. Type the number in, and WasteLens cuts 26%. But a count is never exact. If it is 5% off, a kitchen that heats only for the count, and one tray more, leaves 8,662 people without a meal. WasteLens, which still watches the line, leaves 40.</p>
+  <p><b>Some canteens already keep trays back by hand.</b> In <a href="https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/">Couëron</a>, a French town, the head of school catering says that one or two trays are set aside when service starts, and heated at the last moment if needed. On these lunches, a careful cook who does that every day cuts 6%, and 488 more people get no meal, because classes often come in a rush. WasteLens says how many trays today, and which minute is the last.</p>
   <p><b>Why a sealed tray matters.</b> French food rules say that a chilled meal must be <a href="https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483">eaten on the day it is first reheated</a>. One that was never opened, and stayed below 3 °C, <a href="https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402">can be served the next day</a>, until its use-by date. In the school year 2018 to 2019 the city of Nantes made about <a href="https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_nombre-convives-jour-cantine-nantes-2011/attachments/rapport_experimentation_gaspillage_alimentaire_v1_pdf">1,350 school meals too many every day</a>, out of 16,000.</p>
 </section>
 
@@ -70,7 +72,7 @@
    <p id="most"></p>
    <p id="sum"></p>
    <p><span id="rivals"></span> <a href="proof.html#ways">Compare all the ways</a></p>
-   <p><!--typical-->This school saved more than most: 22% fewer meals left over. In half of the school years outside Covid it was less than 11%.<!--/typical--></p>
+   <p><!--typical-->This school saved more than most: 22% fewer meals left over. In half of the school years it was less than 11%.<!--/typical--></p>
    <p class="small" id="span"></p>
    <p><button data-do="normal">Watch a normal day</button></p>
    <details id="other"><summary>Watch another school or day</summary>
@@ -91,7 +93,7 @@
   <div class="words">
    <h2>No phone in the kitchen? Use paper</h2>
    <p>WasteLens can print its rule on a card for one lunch. After each class, the cook writes down how many people have eaten so far. If that is more than the number under a cold tray, the tray goes in.</p>
-   <!--card--><p>On the 39,091 test lunches the card left 19.2% fewer hot meals over, and the phone 19.9%. The phone knows the exact minute, it rings, and it learns from each lunch.</p>
+   <!--card--><p>On the 33,101 test lunches the card left 14.0% fewer hot meals over, and the phone 14.7%. The phone knows the exact minute, it rings, and it learns from each lunch. The card can also be printed in French, the language of the kitchens in this test.</p>
 <!--/card-->
    <p><a href="kitchen.html">Print a card for your own kitchen</a></p>
   </div>

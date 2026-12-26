@@ -29,10 +29,19 @@ const Kitchen = (() => {
     return known.get(log).counts;
   }
 
+  // day.expect: how many people the school expects today, if somebody counted this morning. When its counts are usually too high or too
+  // low, that is put right.
+  function expected(log, day) {
+    if (!day.expect)
+      return undefined;
+    const r = log.filter(x => x.expect > 0 && x.n > 0).slice(-KL.RULE.recent).map(x => x.n / x.expect);
+    return Math.round(day.expect * (r.length < ENOUGH ? 1 : Math.max(.7, Math.min(1.3, KL.middle(r)))));
+  }
+
   const plan = (set, log, day) => {
     const p = KL.progress(progress(set, day.events));
     const past = KL.recent(log, day.date);
-    const k = hours(set, day);
+    const k = { ...hours(set, day), told: expected(log, day) };
     // set.daily: the cook wants to count at every lunch, not only when it looks quiet.
     const r = KL.plan(k, counts(log, day), p.here, set.daily ? 1 : undefined);
     // When the first load must go in, so that every tray heated before lunch is hot when the doors open.
@@ -113,7 +122,7 @@ const Kitchen = (() => {
 
   // day: {date, meals, open, cold: trays held back when the doors opened, events}. now: minutes since midnight.
   function model(set, log, day, now) {
-    const k = { ...hours(set, day), lost: learned(log) ?? KL.RULE.lost };
+    const k = { ...hours(set, day), lost: learned(log) ?? KL.RULE.lost, told: expected(log, day) };
     const groups = progress(set, day.events);
     const loads = [];
     let up = null, no = null;
@@ -243,6 +252,7 @@ const Kitchen = (() => {
         kept: m.cold * set.tray,
         ...here ? { here } : {},
         ...dry ? { dry } : {},
+        ...day.expect ? { expect: day.expect } : {},
         ...m.cold && day.fate ? { fate: day.fate } : {},
       },
     };
@@ -268,20 +278,30 @@ const Kitchen = (() => {
   // The paper card for a kitchen without a phone: the rule of Live.card, for today's groups and the trays that are kept cold.
   // When the cook heats more or fewer trays first than planned, the card starts from there.
   function card(set, log, day) {
-    const k = { ...hours(set, day), lost: learned(log) ?? KL.RULE.lost };
+    const k = { ...hours(set, day), lost: learned(log) ?? KL.RULE.lost, told: expected(log, day) };
     const c = KL.card(k, counts(log, day), progress(set, day.events), day.cold);
     return { ...c, last: Math.floor(k.close - (k.spare ?? KL.RULE.spare) - k.cook) };
   }
 
-  // The same day in a changed kitchen: the meals stay, and a group that is away stays away if it still has the same name.
+  // The same day in a changed kitchen: the meals stay, and so does everything that somebody said about today. A group that is away stays
+  // away, also when only its name was corrected.
   function move(day, was, set) {
+    const same = set.groups.length === was.groups.length;
+    const find = (x, i) => {
+      const at = set.groups.findIndex(g => g.name === x.name);
+      return at < 0 && same ? i : at;
+    };
     const events = progress(was, day.events)
-      .filter(x => x.state === 'away')
-      .map(x => set.groups.findIndex(g => g.name === x.name))
+      .map((x, i) => x.state === 'away' ? find(x, i) : -1)
       .filter(i => i >= 0)
       .map(i => ({ t: day.since ?? 0, k: 'away', i }));
-    const same = was.tray === set.tray && was.oven === set.oven && day.loaded;
-    return { date: day.date, meals: day.meals, since: day.since, events, hot: null, ...same ? { loaded: day.loaded, loadedAt: day.loadedAt } : {} };
+    const kept = {};
+    for (const key of ['expect', 'off', 'free', 'quiet', 'owed', 'paper'])
+      if (day[key])
+        kept[key] = day[key];
+    if (was.tray === set.tray && was.oven === set.oven && day.loaded)
+      Object.assign(kept, { loaded: day.loaded, loadedAt: day.loadedAt });
+    return { date: day.date, meals: day.meals, since: day.since, events, hot: null, ...kept };
   }
 
   // Earlier lunches typed in at the start: newest last, same weekday, one week apart.

@@ -4,7 +4,7 @@ Keep the spare food. Just don't heat it yet. WasteLens tells a canteen cook whic
 
 **Try it:** https://mugishahassan.github.io/wastelens/
 
-A cook who is afraid of running out heats everything. But heating is the moment a spare meal is lost: French food rules say that a chilled dish must be [eaten on the day it is first reheated](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483), while one that was never opened and stayed below 3 °C [can be served the next day](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402), until its use-by date.
+A cook who is [afraid of running out](https://doi.org/10.3390/resources11010005) heats everything. But heating is the moment a spare meal is lost: French food rules say that a chilled dish must be [eaten on the day it is first reheated](https://www.legifrance.gouv.fr/loda/id/JORFTEXT000021573483), while one that was never opened and stayed below 3 °C [can be served the next day](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000028081402), until its use-by date.
 
 On most days every tray may be needed, and WasteLens says so before lunch: nobody has to tap. On a quiet day it heats the trays that are almost sure to be needed, follows the line class by class, and keeps the others cold until the last minute that still leaves time to heat them.
 
@@ -12,33 +12,35 @@ On most days every tray may be needed, and WasteLens says so before lunch: nobod
 |---|---|
 | `index.html` | Plays one real school lunch three ways at once: heat everything, heat more when it looks low, and WasteLens. Below it are that school's whole year and the paper card. "Run it yourself" lets you make the calls. |
 | `kitchen.html` | The tool for a real kitchen. The cook taps a class when it has eaten. The panel says wait, or how many trays to heat now. Before lunch it gives one time to write on paper, in case the phone stops. After lunch it learns from the leftovers, and asks what happens to the trays that stayed cold. It has a practice lunch, prints the rule on a card for a kitchen without a phone, needs no account, and works without a connection after the first visit. |
-| `proof.html` | The result on 39,091 real lunches, what makes it better or worse, and a button that runs all of them again in your browser. |
+| `proof.html` | The result on 33,101 real lunches, what makes it better or worse, and a button that runs all of them again in your browser. |
 
 ## The result
 
-The city of Nantes in France publishes how many meals each school canteen ordered and how many people ate, every day since 2011. Each lunch was replayed minute by minute with the same rule the kitchen page uses.
+The city of Nantes in France publishes how many meals each school canteen ordered and how many people ate, every day since 2011. Each lunch up to March 2020, when Covid closed the schools, was replayed minute by minute with the same rule the kitchen page uses.
 
-| On 39,091 lunches | Hot meals left over | More people without a meal | Days when somebody has to count |
+| On 33,101 lunches | Hot meals left over | More people without a meal | Days when somebody has to count |
 |---|---:|---:|---:|
-| Heat everything first | 388,232 | none | none |
-| By eye: heat more when nothing is left in reserve | 209,470 | 44,638 | none |
-| By eye: heat more when only two trays are left | 304,364 | 4,722 | none |
-| Two trays stay cold every day, and go in when the counter runs low | 341,958 | 2,456 | none |
-| Decide once, before lunch, with one tray to spare | 348,285 | 73 | none |
-| A sum with a pencil after each class, one tray to spare | 293,941 | 89 | 92% |
-| The same sum, two trays to spare | 323,222 | 0 | 92% |
-| WasteLens on a phone, if the cook counts every day | 294,475 | 13 | 92% |
-| The same sum, only on the days WasteLens picks | 315,426 | 34 | 18% |
-| WasteLens on paper | 313,719 | 7 | 18% |
-| **WasteLens on a phone** | **311,020** | **8** | **18%** |
+| Heat everything first | 280,911 | none | none |
+| By eye: heat more when nothing is left in reserve | 161,447 | 35,986 | none |
+| By eye: heat more when only two trays are left | 232,999 | 3,158 | none |
+| Two trays stay cold every day, and go in when the counter runs low | 251,269 | 2,068 | none |
+| Decide once, before lunch, with one tray to spare | 257,773 | 32 | none |
+| A sum with a pencil after each class, one tray to spare | 226,495 | 74 | 91% |
+| The same sum, two trays to spare | 246,181 | 0 | 91% |
+| WasteLens on a phone, if the cook counts every day | 227,741 | 10 | 91% |
+| The same sum, only on the days WasteLens picks | 242,572 | 21 | 15% |
+| WasteLens on paper | 241,455 | 4 | 15% |
+| **WasteLens on a phone** | **239,656** | **5** | **15%** |
 
-WasteLens left 19.9% fewer hot meals over. In the strictest test, without the two Covid school years and with no class ever away, it was 7.6%. On 82% of the days the cook had nothing to tap. The saving comes from the quiet days: on 7% of the lunches some trays stayed cold to the end, about 28 meals each time.
+WasteLens left 14.7% fewer hot meals over. In the strictest test, with no class ever away, it was 7.6%. 44% of all the spare meals are left on 15% of the days. WasteLens finds those days before lunch, and on the others the cook has nothing to tap during lunch. On 5% of the lunches some trays stayed cold to the end, about 24 meals each time. With the lunches after March 2020, when far more children stayed home, the cut would be 20%.
 
-The risk is 8 more people without a meal, among 6,807,978 who ate, when every class is counted and nothing breaks. In harder tests, where meals go uncounted, the oven stops or class sizes jump, it was 31 to 409. When the last class was twice its usual size and nobody knew, it was 7,232.
+The risk is 5 more people without a meal, among 5,693,075 who ate, when every class is counted and nothing breaks. In harder tests, where meals go uncounted, the oven stops or class sizes jump, it was 22 to 289. When the last class was twice its usual size and nobody knew, it was 5,191.
 
-**Two trays every day** is what some French canteens do, for example in [Couëron](https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/). **Deciding once before lunch** cut 1% in the strictest test, and WasteLens 8%, so watching the line does most of the work.
+**If the school also counts its children in the morning,** WasteLens takes the number as one more clue. With a count that is 5% off it cut 26%, and 40 more people went without a meal. Heating only for that count, and one tray more, cut 42%, but left 8,662 people without.
 
-**What the pencil shows.** With two trays to spare it leaves nobody extra without a meal, and it is safer than the phone when the oven stops (0 more people without a meal, against 358). It costs a sum after every class on 92% of the days. WasteLens saves about as much and says in the morning which days are worth the work. For the same work it saves more: 24% against 17%, and 15% against 10% in the strictest test. It also learns how many meals nobody counted.
+**Two trays every day** is what some French canteens do, for example in [Couëron](https://www.lagazettedescommunes.com/1037128/cantines-scolaires-green-menu-facilite-le-don-des-surplus-aux-associations/). A careful cook, who heats them when three hot trays are left, cut 6% and left 488 more people without a meal. If the classes came evenly instead of in rushes, a cook who waits until two are left would leave 6, not 2,068. **Deciding once before lunch** cut 1% in the strictest test, and WasteLens 8%, so watching the line does most of the work.
+
+**What the pencil shows.** With two trays to spare it leaves nobody extra without a meal, and it is safer than the phone when the oven stops (0 more people without a meal, against 166). It costs a sum after every class on 91% of the days. WasteLens saves about as much and says in the morning which days are worth the work. For the same work it saves more: 19% against 12%, and 15% against 10% in the strictest test. When things go wrong the careful pencil is safer: counting every day left 48 to 827 people without a meal in the harder tests. WasteLens also learns how many meals nobody counted.
 
 **The pencil rule:** after each class, divide the people so far by the share of the classes that has eaten. Heat for that number, and one tray more, or two to be careful.
 
@@ -52,7 +54,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 node tests/rule-test.cjs            # the rule against brute force, 3,000 random lunches cooked five ways, no call depends on the size of a class still to come
 node tests/kitchen-test.cjs         # a usual day, a quiet day, late trays, forgotten taps, a slow oven, the paper card
 node tests/learn-test.cjs           # made-up kitchens whose cook typed the wrong class sizes
-node tests/nantes-run.cjs check     # all 39,091 lunches, compared with the published result (about a minute)
+node tests/nantes-run.cjs check     # all 33,101 lunches, compared with the published result (about a minute)
 node tests/nantes-run.cjs same      # the same lunches through the code of the kitchen page: every tray at the same minute
 npm install playwright-core axe-core
 node tests/screen-test.cjs          # the pages in Chrome: a whole lunch, offline, phones, accessibility
@@ -65,7 +67,7 @@ node tests/screen-test.cjs          # the pages in Chrome: a whole lunch, offlin
 3. **A tray still in doubt** waits until the last minute that works: time for a tray a quarter slower than the cook said, two minutes for the cook to answer, and three spare minutes. Then it goes in, unless it is almost certain that nobody needs it. Trays due within six minutes of each other go in together. It would rather heat 20 meals for nothing than send one person away.
 4. **The call stays** on the screen until somebody answers it, until it is too late for a tray to get hot, or until the line has shown that nobody needs it.
 5. **After lunch it learns** how long a tray really took, how big each class is, and how many meals were never tapped. Until it has seen three counted lunches, it adds 3 in every 100.
-6. **The paper card** is the same rule, worked out before lunch for every class. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.
+6. **The paper card** is the same rule, worked out before lunch for every class. It prints in English or French. It decides a class and a half earlier, because nobody does a new sum between two classes. With a slow oven it also sends some cold trays in as the doors open.
 
 | File | Job |
 |---|---|

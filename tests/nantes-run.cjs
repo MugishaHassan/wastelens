@@ -1,5 +1,5 @@
 'use strict'
-// Replays the real lunches with the shipped rule, on every processor core.
+// Replays the real lunches with the shipped rule, on every processor core. Lunches after the schools closed for Covid in March 2020 are replayed too, but not counted in the test.
 //   node tests/nantes-run.cjs [new|seen|all] [tray,minutes,oven,serving,spare] [options as JSON]   prints totals by school year
 //   node tests/nantes-run.cjs check    runs the main test again and compares it with data/results.js
 //   node tests/nantes-run.cjs same     plays every lunch through the code of My kitchen and compares each call with the replay
@@ -9,21 +9,26 @@ const {fork}=require('child_process'),path=require('path'),os=require('os'),fs=r
 const Live=require('../live.js'),Trial=require('../trial.js'),data=require('../data/nantes.js')
 const sum=(a,b)=>{for(const k in b)if(b[k]&&typeof b[k]==='object')sum(a[k]??={},b[k]);else if(typeof b[k]==='number')a[k]=(a[k]||0)+b[k];else if(b[k])a[k]??=b[k];return a}
 const args=process.argv.slice(2),MAIN='10,15,6,75',FILE=path.join(__dirname,'../data/results.js')
-const CASES=[['main',MAIN,{}],['steady',MAIN,{rush:0}],['oven3','10,15,3,75',{}],['oven10','10,15,10,75',{}],['oven10steady','10,15,10,75',{rush:0}],['slow30','10,30,6,75',{}],['slow45','10,45,6,75',{}],['slow60','10,60,6,75',{}],['slow45long','10,45,10,120',{}],['big20','20,30,6,90',{}],['busiest',MAIN,{order:'busiest'}],
- ['taps',MAIN,{count:'none'}],['answer5',MAIN,{answer:5}],['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['present',MAIN,{present:1}],['uneven',MAIN,{noise:.24}],['unevenknown',MAIN,{noise:.24,vary:.24}],['uneven18',MAIN,{noise:.18}],['uneven18known',MAIN,{noise:.18,vary:.18}],['taplate',MAIN,{tap:5}],['miss',MAIN,{miss:.05,lost:.03}],['missknown',MAIN,{miss:.05,learned:1}],['misshand',MAIN,{miss:.05,add:.05,learned:1}],['first',MAIN,{lost:.03,vary:.3}],['last',MAIN,{last:2}],['late3',MAIN,{slow:3}],['late5',MAIN,{slow:5}],['stop',MAIN,{stop:[40,10]}],['stop20',MAIN,{stop:[40,20]}],
- ['dead0',MAIN,{dead:0}],['dead30',MAIN,{dead:30}],['bad',MAIN,{answer:4,tap:3,miss:.03,slow:3,noise:.15,lost:.03}],['badknown','10,18,6,75',{answer:4,tap:3,miss:.03,noise:.15,learned:1}]]
+const CASES=[['main',MAIN,{covid:1}],['oven3','10,15,3,75',{}],['slow30','10,30,6,75',{}],['slow45','10,45,6,75',{}],['slow60','10,60,6,75',{}],['big20','20,30,6,90',{}],['busiest',MAIN,{order:'busiest'}],
+ ['taps',MAIN,{count:'none'}],['answer5',MAIN,{answer:5}],['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['present',MAIN,{present:1}],['uneven',MAIN,{noise:.24}],['unevenknown',MAIN,{noise:.24,vary:.24}],['uneven18',MAIN,{noise:.18}],['uneven18known',MAIN,{noise:.18,vary:.18}],['taplate',MAIN,{tap:5}],['miss',MAIN,{miss:.05,lost:.03}],['missknown',MAIN,{miss:.05,learned:1}],['misshand',MAIN,{miss:.05,add:.05,learned:1}],['first',MAIN,{lost:.03,vary:.3}],['last',MAIN,{last:2}],['late5',MAIN,{slow:5}],['stop',MAIN,{stop:[40,10]}],['stop20',MAIN,{stop:[40,20]}],
+ ['dead0',MAIN,{dead:0}],['bad',MAIN,{answer:4,tap:3,miss:.03,slow:3,noise:.15,lost:.03}],['badknown','10,18,6,75',{answer:4,tap:3,miss:.03,noise:.15,learned:1}],
+ // The school counts its children in the morning. The number is usually 5% or 10% off.
+ ['told',MAIN,{tells:.05}],['told10',MAIN,{tells:.1}],['toldpresent',MAIN,{tells:.05,present:1}],
+ // The habit of two cold trays every day: the cook acts one tray earlier, or the classes come more evenly.
+ ['early',MAIN,{reserve:3}],['even',MAIN,{rush:0}]]
+const WAYS={told:['live','every','count','counted'],early:['back'],even:['back']};WAYS.told10=WAYS.toldpresent=WAYS.told
 // RULES=card node tests/nantes-run.cjs write   measures only these ways of cooking again and leaves the other results alone.
 const ONLY=process.env.RULES?.split(',')
 function renew(old,r,rules){for(const k in old)if(old[k].all){for(const w of rules)old[k][w]=r[k][w]}else renew(old[k],r[k],rules)}
 if(process.send&&args[3]){
  const [half,kit,opt,part]=args,[tray,cook,oven,minutes,spare]=kit.split(',').map(Number),[i,of]=part.split('/').map(Number),o=JSON.parse(opt),out={}
  if(o.same){let calls=0,differ=0,first=null;Trial.lunches(data).filter(x=>x.half===half&&!x.strike).forEach((x,j)=>{if(j%of!==i||j%(o.stride||1))return;const [a,b]=same(x,{tray,cook,oven,minutes,spare},o);calls+=a.length;if(a.join()!==b.join()){differ++;first??=x.name+' '+x.date+' replay '+a+' kitchen '+b}});process.send({all:{calls,differ,first}});return}
- Trial.lunches(data).filter(x=>half==='all'||x.half===half).filter((x,j)=>j%(o.stride||1)===0).forEach((x,j)=>{if(j%of===i)Trial.add(out[(x.strike?'strike ':'')+x.year]??=Trial.blank(),x,{tray,cook,oven,minutes,spare},o,o.rules)})
+ Trial.lunches(data).filter(x=>(half==='all'||x.half===half)&&(o.covid||!x.covid)).filter((x,j)=>j%(o.stride||1)===0).forEach((x,j)=>{if(j%of===i)Trial.add(out[(x.strike?'strike ':x.covid?'covid ':'')+x.year]??=Trial.blank(),x,{tray,cook,oven,minutes,spare},o,o.rules)})
  process.send(out)
 }else main()
 // The same lunch twice: the replay, and the code behind My kitchen with someone tapping. Returns both lists of minutes when a tray went in.
 function same(x,kitchen,o){
- const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,o.daily?'every':'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,open:k.open,cold:r.held,checked:k.open,events:[]}
+ const Kitchen=require('../kitchen-core.js'),line=Trial.sizes(x,o),r=Trial.start(x,o.daily?'every':'live',kitchen,o,line),k=Trial.hours(x,kitchen),day={date:x.date,meals:x.meals,expect:r.k.told,open:k.open,cold:r.held,checked:k.open,events:[]}
  const set={...k,daily:!!o.daily,swing:Live.RULE.vary,groups:line.shares.map((size,i)=>({name:'Class '+(i+1),size}))}
  // My kitchen gets the lunches as they were, strikes included, and has to leave those out itself.
  const log=x.all.slice(0,x.upto).map(r=>({date:Trial.iso(r.d),n:r.n,meals:r.meals,tapped:r.n,missed:0}));const into=[],answer=o.answer??Trial.USUAL.answer
@@ -39,10 +44,10 @@ function same(x,kitchen,o){
 function replay(half,kit,opt){
  const of=Math.max(1,Math.min(8,os.cpus().length-1)),total={}
  return Promise.all(Array.from({length:of},(_,i)=>new Promise((ok,no)=>fork(__filename,[half,kit,JSON.stringify(opt),i+'/'+of]).on('message',m=>sum(total,m)).on('exit',c=>c?no(Error('a part stopped')):ok())))).then(()=>{
-  const years={},every={},strikes={};for(const y of Object.keys(total).sort()){if(y.startsWith('strike'))sum(strikes,total[y]);else{years[y]=total[y];sum(every,total[y])}}
+  const years={},every={},covid={},strikes={};for(const y of Object.keys(total).sort()){if(y.startsWith('strike'))sum(strikes,total[y]);else if(y.startsWith('covid')){sum(covid,total[y]);if(y!=='covid 2019')years[y.slice(6)]=total[y]}else{years[y]=total[y];sum(every,total[y])}}
   // The parts finish in any order, so the last digits of added minutes differ. Whole minutes do not.
-  for(const t of [...Object.values(years),every,strikes])if(t.live)t.live.waitMin=Math.round(t.live.waitMin)
-  return {years,every,strikes}
+  for(const t of [...Object.values(years),every,covid,strikes])if(t.live)t.live.waitMin=Math.round(t.live.waitMin)
+  return {years,every,covid,strikes}
  })
 }
 async function main(){
@@ -55,13 +60,11 @@ async function main(){
   return fs.writeFileSync(path.join(__dirname,'../data/replay.js'),'// One school year at one canteen, taken out of nantes.js so that the first page opens fast. is: how the lunch ended, worked out by Trial.brief.\nconst REPLAY='+JSON.stringify({name:args[1],first:args[3],others:Trial.others(lunches.find(x=>x.date===args[3]),1000),lunches})+'\nif(typeof module!=="undefined")module.exports=REPLAY\n')
  }
  if(args[0]==='check'){
-  const was=require(FILE).main,now=await replay('new',MAIN,{});require('assert').deepEqual(now.every,was.every);require('assert').deepEqual(now.years,was.years)
+  const was=require(FILE).main,now=await replay('new',MAIN,{covid:1});require('assert').deepEqual(now.every,was.every);require('assert').deepEqual(now.years,was.years)
   return console.log('nantes ok:',now.every.lunches.toLocaleString('en'),'lunches,',(100*(1-now.every.live.left/now.every.all.left)).toFixed(1)+'% fewer meals left over,',now.every.live.short-now.every.all.short,'more people short of',now.every.eaten.toLocaleString('en'))
  }
  if(args[0]==='write'){
-  const out=fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:['low','live','recount','few','card',...name==='present'?['back','once']:[],...['present','miss','missknown','stop'].includes(name)?['every','careful']:[]]});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
-   // The strictest test: no class is ever away, and without the two Covid school years.
-   if(name==='present'){const t={};for(const y in r.years)if(y!=='2020'&&y!=='2021')sum(t,r.years[y]);if(ONLY){if(out.strict)renew(out.strict,{every:t},ONLY)}else out.strict={every:t}}
+  const out=args.length>1&&fs.existsSync(FILE)?require(FILE):{};for(const [name,kit,o] of CASES)if(args.length<2||args.includes(name)){const r=await replay('new',kit,ONLY?{...o,rules:ONLY}:name==='main'?o:{...o,rules:WAYS[name]||['low','live','recount','few','card','every','careful',...name==='present'?['back','once']:[]]});if(ONLY)renew(out[name],r,ONLY);else out[name]=name==='main'?r:{every:r.every};
    console.log(name)}
   return fs.writeFileSync(FILE,'// Written by: node tests/nantes-run.cjs write\nconst RESULTS='+JSON.stringify(out)+'\nif(typeof module!=="undefined")module.exports=RESULTS\n')
  }

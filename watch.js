@@ -354,7 +354,7 @@
     $('#say').textContent = 'You run the kitchen';
     $('#why').textContent = p.why.replace(/ So [^.]*almost sure to be needed\.$/, '') + ' How many trays do you heat before the doors open?';
     const all = Math.ceil(x.meals / K.tray), least = all - Math.min(Math.floor(x.meals / K.tray), 15);
-    const start = Math.max(least, all - 3); // three trays below everything, so that the first try has something to decide
+    const start = all; // as most kitchens do it. Whoever wants less left over has to hold something back
     $('#acts').innerHTML = `<label class="first"><input type="range" id="hold" aria-label="Trays to heat before the doors open"
         min="${least}" max="${all}" value="${start}"><output id="held">${start === all ? `Heat all ${all} trays` : `Heat ${start} trays, keep ${all - start} cold`}</output></label>
       <button class="main" data-do="begin">Open the doors</button>`;
@@ -428,12 +428,14 @@
     $('#acts button').focus();
   }
 
-  // A quiet day first, because that is where the choice matters. Then half quiet days and half full ones, so that nobody can guess.
+  // First the quiet day on which heating by eye goes most wrong, because there the choice matters. Then half quiet days and half full ones, so that nobody can guess.
   // Days when more people came than meals were ordered are left out: nobody can win those.
   let rounds = 0;
   const enough = r => r.d.n <= r.d.meals;
   const random = () => {
-    const calm = !rounds++ || Math.random() < .5;
+    if (!rounds++)
+      return rows.filter(r => enough(r) && quiet(r) && r.d.date !== x?.date).sort((a, b) => b.low.short - a.low.short)[0].d;
+    const calm = Math.random() < .5;
     const days = rows.filter(r => enough(r) && quiet(r) === calm && r.d.date !== x?.date);
     return days[Math.floor(Math.random() * days.length)].d;
   };

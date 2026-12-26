@@ -25,6 +25,8 @@ const Live = (() => {
     answer: 2, // plan for the cook to need these minutes to answer a call
     spare: 3, // and keep these minutes in hand, unless the kitchen asks for more
     batch: 6, // trays due within these minutes of each other go in together
+    told: .07, // how far the school's own count of the morning may be off
+    doubt: .05, // and how likely it is that the count is simply wrong
     lost: .03, // share of the meals served that nobody taps, until a kitchen's own leftovers show how many it is there
     quiet: .02, // below this chance of needing more, stop
     ahead: 1.5, // the paper card looks this many groups ahead
@@ -67,13 +69,14 @@ const Live = (() => {
   const forecast = (log, date, meals) => expect(recent(log, date), meals, lately(log, date));
 
   // How likely each final count is before anyone arrives. here: share of the school that is in today.
-  function prior(counts, here = 1) {
+  // told: how many people the school expects, if somebody counted this morning. It already knows who is away.
+  function prior(counts, here = 1, told = 0) {
     const c = counts.map(x => x * here);
     const mid = c.reduce((a, b) => a + b, 0) / c.length;
     const width = Math.max(4, mid * RULE.spread);
     const step = Math.max(1, Math.round(mid / 100));
-    const lo = Math.floor(Math.max(0, Math.min(mid * .3, Math.min(...c) - 3 * width)));
-    const hi = Math.ceil(Math.max(...c) + 3 * width);
+    const lo = Math.floor(Math.max(0, Math.min(mid * .3, Math.min(...c) - 3 * width, told ? told * .8 : Infinity)));
+    const hi = Math.ceil(Math.max(Math.max(...c) + 3 * width, told * 1.2));
     const size = Math.floor((hi - lo) / step) + 1;
     const n = new Float64Array(size);
     const w = new Float64Array(size);
@@ -85,7 +88,8 @@ const Live = (() => {
         const z = (n[i] - x) / width;
         v += (1 - RULE.odd) * Math.exp(-.5 * z * z);
       }
-      w[i] = v;
+      const z = told ? (n[i] - told) / (told * RULE.told) : 0;
+      w[i] = told ? v * (RULE.doubt + Math.exp(-.5 * z * z)) : v;
     }
     return { n, w };
   }
@@ -168,7 +172,7 @@ const Live = (() => {
   function plan(k, counts, here = 1, watch = RULE.watch) {
     if (!counts.length)
       return { first: k.meals, cold: 0, why: 'new' };
-    const v = look(prior(counts, here));
+    const v = look(prior(counts, here, k.told));
     const slots = loads(k, k.open);
     const most = Math.min(slots * k.oven, Math.floor(k.meals * RULE.most / k.tray));
     let cold = 0;
@@ -296,9 +300,9 @@ const Live = (() => {
   function now(k, counts, classes, s, up) {
     const q = progress(classes, k, s.now);
     const p = { ...q, seen: q.seen * (1 + (k.lost || 0)), vary: k.vary };
-    const key = counts.join() + '|' + p.here;
+    const key = counts.join() + '|' + p.here + '|' + (k.told || 0);
     if (last.key !== key)
-      last = { key, prior: prior(counts, p.here) };
+      last = { key, prior: prior(counts, p.here, k.told) };
     const view = look(last.prior, p);
     const gone = p.seen + (p.through - p.share) * view.likely; // counted, and a fair share of today's likely total for the rest
     return { p, view, call: ask(k, view, { ...s, seen: gone, share: p.through }, up) };
@@ -319,7 +323,7 @@ const Live = (() => {
     }
     if (!p.cold || !counts.length || !sum)
       return { ...p, rows: [] };
-    const before = prior(counts, sum / all), gap = (k.close - k.open - 4) / here.length;
+    const before = prior(counts, sum / all, k.told), gap = (k.close - k.open - 4) / here.length;
     // On paper nobody can decide before the first group has eaten. A tray that will probably be needed, and cannot wait that long,
     // goes in when the doors open.
     const early = j => ({ now: k.open, seen: 0, share: 0, cooked: p.first + j * k.tray, cold: p.cold - j, ready: [] });
