@@ -667,7 +667,7 @@
         <li>Heat special diets as you always do, and leave them out of these numbers.</li>
         <li>Keep this page open, the screen on and the phone close to you. It rings when a tray is due. If you lock the phone or open another app, it may not ring.</li>
         <li>Trust your eyes. If the food looks low and WasteLens has not called, heat a tray anyway.</li>
-        <li>No real kitchen has tested WasteLens yet, so keep your usual backup meals.</li>
+        <li>Nobody has measured WasteLens in a school kitchen yet, so keep your usual backup meals.</li>
       </ul>
       ${sleepy && !real ? SLEEPY : ''}${paper ? card() : ''}${real ? '' : kitchen}
       ${real || mute() ? '' : `<p>${btn('sound', 'Turn the sound off for today', 'plain')}</p>`}`;
