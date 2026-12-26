@@ -18,11 +18,13 @@ const Kitchen = (() => {
   });
 
   // How many may come, after the past lunches. It is worked out once for each day, because the screen asks for it every second.
+  // A lunch with groups away is planned from as if everybody had been there, so that it does not lower the plan for a full day.
+  const full = log => log.map(r => r.here ? { ...r, n: Math.round(r.n / r.here) } : r);
   const known = new WeakMap();
   function counts(log, day) {
     const key = [log.length, day.date, day.meals].join();
     if (known.get(log)?.key !== key)
-      known.set(log, { key, counts: KL.forecast(log, day.date, day.meals) });
+      known.set(log, { key, counts: KL.forecast(full(log), day.date, day.meals) });
     return known.get(log).counts;
   }
 
@@ -188,6 +190,8 @@ const Kitchen = (() => {
     const came = m.groups.reduce((a, g) => a + (g.state === 'away' ? 0 : g.state === 'done' ? g.n ?? g.size : g.size), 0);
     const left = day.left ?? Math.max(0, m.cooked - Math.round(came * (1 + (learned(log) ?? 0))));
     const ate = m.cooked - left;
+    const all = m.groups.reduce((a, g) => a + g.size, 0);
+    const here = m.groups.reduce((a, g) => a + (g.state === 'away' ? 0 : g.size), 0) / all;
     // Nobody is said to have gone without on a guess, or while hot food was left.
     const known = m.groups.reduce((a, g) => a + (g.state === 'done' ? g.n ?? 0 : 0), 0);
     const dry = day.dry ?? (left ? 0 : Math.max(0, known - m.cooked));
@@ -213,6 +217,7 @@ const Kitchen = (() => {
         cold: m.cold,
         ...told && !mixed ? { tapped: came, missed: ate - came } : {},
         kept: m.cold * set.tray,
+        ...here > 0 && here < 1 ? { here: Math.round(here * 1000) / 1000 } : {},
         ...m.cold && day.fate ? { fate: day.fate } : {},
       },
     };

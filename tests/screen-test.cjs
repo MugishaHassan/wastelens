@@ -23,25 +23,25 @@ async function doors(p){await p.click('[data-do=open]');if(await p.getAttribute(
 async function setUp(p,base,groups=GROUPS(10)){await p.goto(base+'kitchen.html');await p.fill('[name=groups]',groups);await p.fill('[name=past]','212, 205, 221, 198, 216, 209, 214, 203');await p.click('form .solid')}
 const parts={
  async replay(b,base){
-  const p=await b.page(1280,800);await p.goto(base);assert.equal(await text(p,'#say'),'Heat 9 trays. Keep 5 cold.');assert.match(await text(p,'#where'),/Réformes, Monday, 4 February 2019/);assert.match(await text(p,'#facts'),/2 classes are away|quiet day\. On most days WasteLens says before lunch: heat everything, nothing to tap/);await check(p,'start')
-  await p.clock.install();await p.click('#acts button');await p.clock.runFor(60000);assert.equal(await text(p,'#say'),'3 trays saved');assert.match(await text(p,'#why'),/91 people came. Nobody went without. 15 hot meals were left over, not 45\. The cold trays are still sealed: serve them another day, or give them away/)
-  const rows=await p.$$eval('.way',w=>w.map(r=>[r.querySelector('.tag').firstChild.textContent,...[...r.querySelectorAll('p b')].map(x=>x.textContent)]));assert.deepEqual(rows,[['Heat everything first','45','0'],['Heat more when it looks low','0','5'],['WasteLens','15','0']]);assert.equal(await text(p,'.way.low small'),'5 still waiting. Their food is there, but cold.');await check(p,'end')
+  const p=await b.page(1280,800);await p.goto(base);assert.equal(await text(p,'#say'),'13 trays hot. Keep 4 cold.');assert.match(await text(p,'#where'),/Le Baut, Monday, 9 September 2013/);assert.match(await text(p,'#facts'),/quiet day\. On most days WasteLens says before lunch: heat everything, nothing to tap/);await check(p,'start')
+  await p.clock.install();await p.click('#acts button');await p.clock.runFor(60000);assert.equal(await text(p,'#say'),'2 trays saved');assert.match(await text(p,'#why'),/133 people came. Nobody went without. 11 hot meals were left over, not 31\. The cold trays are still sealed: serve them another day, or give them away/)
+  const rows=await p.$$eval('.way',w=>w.map(r=>[r.querySelector('.tag').firstChild.textContent,...[...r.querySelectorAll('p b')].map(x=>x.textContent)]));assert.deepEqual(rows,[['Heat everything first','31','0'],['Heat more when it looks low','0','9'],['WasteLens','11','0']]);assert.equal(await text(p,'.way.low small'),'9 still waiting. Their food is there, but cold.');await check(p,'end')
   const call=await p.evaluate(()=>{for(let i=0;i<WasteLens.frames();i++){WasteLens.go(i);if(document.querySelector('#call').className==='call hot')return i}});await p.fill('#slide',String(call));assert.match(await text(p,'#say'),/^Heat \d trays? now$/);assert.equal(await p.getAttribute('#call','class'),'call hot');await check(p,'call')
  },
  async year(b,base){
   const p=await b.page(1280,800);await p.goto(base);await p.clock.install()
-  assert.equal(await text(p,'#title-year'),'One school year, 131 lunches');assert.match(await text(p,'#most'),/On 98 of these days WasteLens said before lunch: heat everything, nobody has to tap\. On the other 33 .*On 6 of those, trays stayed cold: 14 in all/s);assert.match(await text(p,'#sum'),/911 .*not 1,051/s);assert.match(await text(p,'#rivals'),/left 516, but 95 children got no lunch.*pencil after each class left 771/s)
+  assert.equal(await text(p,'#title-year'),'One school year, 122 lunches');assert.match(await text(p,'#most'),/On 88 of these days WasteLens said before lunch: heat everything, nobody has to tap\. On the other 34 .*On 13 of those, trays stayed cold: 27 in all/s);assert.match(await text(p,'#sum'),/964 .*not 1,234/s);assert.match(await text(p,'#rivals'),/left 583, but 179 children got no lunch.*in reserve it was 981, and 17 more .*pencil after each class left 964/s)
   // The paper card, filled in for the lunch on the page: the same trays go in as in the replay.
-  assert.deepEqual(await p.$$eval('#paper-card .pen',x=>x.map(e=>+e.textContent)),[21,42,64,91]);assert.equal(await p.$$eval('#paper-card .goes',x=>x.length),2);assert.match(await text(p,'#paper'),/On the 39,091 test lunches the card left \d\d\.\d% fewer/)
-  assert.equal(await p.$$eval('#lunches tr',r=>r.length),132);assert.equal(await p.$$eval('#lunches tr',r=>[...r].slice(1).reduce((a,x)=>a+ +x.cells[4].textContent,0)),911,'the table adds up')
+  assert.deepEqual(await p.$$eval('#paper-card .pen',x=>x.map(e=>+e.textContent)),[23,44,60,86,109,133]);assert.equal(await p.$$eval('#paper-card .goes',x=>x.length),2);assert.match(await text(p,'#paper'),/On the 39,091 test lunches the card left \d\d\.\d% fewer/)
+  assert.equal(await p.$$eval('#lunches tr',r=>r.length),123);assert.equal(await p.$$eval('#lunches tr',r=>[...r].slice(1).reduce((a,x)=>a+ +x.cells[4].textContent,0)),964,'the table adds up')
   const was=await text(p,'#that');await p.focus('#lunch');await p.keyboard.press('ArrowRight');assert.notEqual(await text(p,'#that'),was,'arrow keys choose a day')
-  const strip=p.locator('#strip'),box=await strip.boundingBox();await strip.click({position:{x:box.width-4,y:60}});assert.match(await text(p,'#that'),/^Fri 5 Jul/);await p.click('[data-do=that]');assert.match(await text(p,'#where'),/5 July 2019/)
-  await p.fill('#lunch',String(await p.evaluate(()=>REPLAY.lunches.findIndex(l=>l.date==='2019-02-07'))));assert.match(await text(p,'#that'),/93 left over either way\. Nobody saw this coming: the Thursdays before fed 1\d\d to 1\d\d, so everything was heated/)
+  const strip=p.locator('#strip'),box=await strip.boundingBox();await strip.click({position:{x:box.width-4,y:60}});assert.match(await text(p,'#that'),/^Fri 4 Jul/);await p.click('[data-do=that]');assert.match(await text(p,'#where'),/4 July 2014/)
+  await p.fill('#lunch',String(await p.evaluate(()=>REPLAY.lunches.findIndex(l=>l.date==='2014-06-02'))));assert.match(await text(p,'#that'),/25 left over either way\. Nobody saw this coming: the Mondays before fed 1\d\d to 1\d\d, so everything was heated/)
   await p.click('[data-do=normal]');await p.clock.runFor(60000);assert.match(await text(p,'#say'),/^Every tray/);assert.match(await text(p,'#why'),/the same as heating everything first|No food was left over/)
-  await p.click('#other summary');await p.waitForFunction(()=>document.querySelectorAll('#pick-school option').length>25);await p.selectOption('#pick-school',{index:3});await p.selectOption('#pick-day',{index:5});assert.doesNotMatch(await text(p,'#where'),/Réformes/);assert.match(await text(p,'#say'),/^Heat/)
+  await p.click('#other summary');await p.waitForFunction(()=>document.querySelectorAll('#pick-school option').length>25);await p.selectOption('#pick-school',{index:3});await p.selectOption('#pick-day',{index:5});assert.doesNotMatch(await text(p,'#where'),/Le Baut/);assert.match(await text(p,'#say'),/hot/)
  },
  async challenge(b,base){
-  const p=await b.page(1280,800);await p.goto(base);await p.clock.install();await p.click('#tab-play');assert.equal(await text(p,'#say'),'You run the kitchen');assert.equal(await p.evaluate(()=>scrollY),0,'the page does not jump');assert.match(await text(p,'#facts'),/quiet day/,'the first round is a quiet day');await check(p,'challenge')
+  const p=await b.page(1280,800);await p.goto(base);await p.clock.install();await p.click('#tab-play');await wait(p,'#say','You run the kitchen');assert.equal(await p.evaluate(()=>scrollY),0,'the page does not jump');assert.doesNotMatch(await text(p,'#facts'),/quiet day/,'the game does not give the answer away');await check(p,'challenge')
   await p.fill('#hold',String(Math.max(0,+(await p.getAttribute('#hold','max'))-3)));await p.click('[data-do=begin]');for(let i=0;i<4;i++){await p.clock.runFor(4000);if(await p.isEnabled('#heat'))await p.click('#heat')}
   await p.clock.runFor(60000);assert.match(await text(p,'#say'),/WasteLens/);assert.match(await text(p,'#why'),/people came\. You had .* went without\. WasteLens: \d+ and \d+\. Heating everything/);await check(p,'challenge end')
   await p.click('[data-do=watch]');await p.clock.runFor(1000);assert.equal(await p.$$eval('.way',w=>w.length),3)
@@ -89,7 +89,7 @@ const parts={
   // The sound is off: the screen says that it cannot call, and offers the way back.
   await p.click('[data-do=sound]');assert.match(await text(p,'#why'),/The sound is off, so this screen cannot call you/);await check(p,'sound off');await p.click('#acts [data-do=loud]');assert.doesNotMatch(await text(p,'#why'),/The sound is off/)
   // "Not now" is not forever.
-  for(let i=0;i<4;i++){await p.clock.runFor(6*60000);await p.click(`[data-group="${i}"]`);await p.click('.picks [data-n="25"]');if(await p.isVisible('[data-do=no]'))break}
+  for(let i=0;i<8;i++){await p.clock.runFor(5*60000);await p.click(`[data-group="${i}"]`);await p.click('.picks [data-n="25"]');if(await p.isVisible('[data-do=no]'))break}
   await p.click('[data-do=no]');assert.match(await text(p,'#why'),/asks again in 3 minutes/);await p.clock.runFor(3.2*60000);assert(await p.isVisible('[data-do=in]'),'it asks again');await p.click('[data-do=in]')
   // The same kitchen in a second window shows what was tapped in the first, and does not undo it.
   const q=await b.page(1280,800);await q.clock.install({time:new Date(await p.evaluate(()=>Date.now()))});await q.goto(base+'kitchen.html');const next=await p.locator('.taps li.todo button,.taps li.just button').first().getAttribute('data-group')
@@ -203,7 +203,7 @@ const parts={
  async phones(b,base){
   for(const w of [320,375,768])for(const f of ['index.html','index.html#play','kitchen.html','proof.html']){const p=await b.page(w,760);await p.goto(base+f);await check(p,f+' at '+w);await p.close()}
  },
- async file(b){const p=await b.page(1280,800);await p.goto('file:///'+path.join(root,'index.html').replace(/\\/g,'/'));assert.match(await text(p,'#say'),/Heat 9/);await p.goto('file:///'+path.join(root,'proof.html').replace(/\\/g,'/'));await p.click('#run');await p.waitForFunction(()=>parseInt(document.querySelector('#count').textContent.replace(',',''))>500,null,{timeout:20000})}
+ async file(b){const p=await b.page(1280,800);await p.goto('file:///'+path.join(root,'index.html').replace(/\\/g,'/'));assert.match(await text(p,'#say'),/13 trays hot/);await p.goto('file:///'+path.join(root,'proof.html').replace(/\\/g,'/'));await p.click('#run');await p.waitForFunction(()=>parseInt(document.querySelector('#count').textContent.replace(',',''))>500,null,{timeout:20000})}
 }
 server.listen(0,async()=>{
  const browser=await chromium.launch({channel:'chrome'}),base='http://localhost:'+server.address().port+'/'

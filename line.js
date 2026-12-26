@@ -51,6 +51,7 @@ const Line = (() => {
   //   'live'     WasteLens
   //   'all'      heat everything first
   //   'low'      heat more when it looks low
+  //   'eye'      the same, but always with two trays in reserve
   //   'recount'  a pencil: after each class, divide the people so far by the share of the classes that has eaten,
   //              and heat for that number and one spare tray
   //   'card'     the paper card of WasteLens
@@ -210,9 +211,9 @@ const Line = (() => {
     }
     function decide() {
       const inTime = s.now + k.cook <= k.close - 1;
-      if (rule === 'low') {
+      if (rule === 'low' || rule === 'eye') {
         const have = s.stock + inOven() * k.tray - s.queue.length, pace = s.came / Math.max(1, s.now - k.open);
-        return s.now > k.open + 4 && inTime && have <= pace * (k.cook + 1);
+        return s.now > k.open + 4 && inTime && have <= pace * (k.cook + 1) + (rule === 'eye' ? 2 * k.tray : 0);
       }
       if (rule === 'recount') {
         let been = 0, seen = 0, due = 0, all = 0;

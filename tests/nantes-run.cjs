@@ -3,14 +3,14 @@
 //   node tests/nantes-run.cjs [new|seen|all] [tray,minutes,oven,serving,spare] [options as JSON]   prints totals by school year
 //   node tests/nantes-run.cjs check    runs the main test again and compares it with data/results.js
 //   node tests/nantes-run.cjs same     plays every lunch through the code of My kitchen and compares each call with the replay
-//   node tests/nantes-run.cjs year "REFORMES|M/E" 2018 2019-02-04   makes data/replay.js: one school year, and the lunch that opens first
+//   node tests/nantes-run.cjs year "LE BAUT|M/E" 2013 2013-09-09   makes data/replay.js: one school year, and the lunch that opens first
 //   node tests/nantes-run.cjs write [name...]   works out data/results.js again (all cases take a few minutes)
 const {fork}=require('child_process'),path=require('path'),os=require('os'),fs=require('fs')
 const Live=require('../live.js'),Trial=require('../trial.js'),data=require('../data/nantes.js')
 const sum=(a,b)=>{for(const k in b)if(b[k]&&typeof b[k]==='object')sum(a[k]??={},b[k]);else if(typeof b[k]==='number')a[k]=(a[k]||0)+b[k];else if(b[k])a[k]??=b[k];return a}
 const args=process.argv.slice(2),MAIN='10,15,6,75',FILE=path.join(__dirname,'../data/results.js')
 const CASES=[['main',MAIN,{}],['steady',MAIN,{rush:0}],['oven3','10,15,3,75',{}],['oven10','10,15,10,75',{}],['oven10steady','10,15,10,75',{rush:0}],['slow30','10,30,6,75',{}],['slow45','10,45,6,75',{}],['slow60','10,60,6,75',{}],['slow45long','10,45,10,120',{}],['big20','20,30,6,90',{}],['busiest',MAIN,{order:'busiest'}],
- ['taps',MAIN,{count:'none'}],['answer5',MAIN,{answer:5}],['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['uneven',MAIN,{noise:.24}],['unevenknown',MAIN,{noise:.24,vary:.24}],['uneven18',MAIN,{noise:.18}],['uneven18known',MAIN,{noise:.18,vary:.18}],['taplate',MAIN,{tap:5}],['miss',MAIN,{miss:.05,lost:.03}],['missknown',MAIN,{miss:.05,learned:1}],['misshand',MAIN,{miss:.05,add:.05,learned:1}],['first',MAIN,{lost:.03,vary:.3}],['last',MAIN,{last:2}],['late3',MAIN,{slow:3}],['late5',MAIN,{slow:5}],['stop',MAIN,{stop:[40,10]}],['stop20',MAIN,{stop:[40,20]}],
+ ['taps',MAIN,{count:'none'}],['answer5',MAIN,{answer:5}],['unknown',MAIN,{unknown:1}],['unmarked',MAIN,{told:'never'}],['present',MAIN,{present:1}],['uneven',MAIN,{noise:.24}],['unevenknown',MAIN,{noise:.24,vary:.24}],['uneven18',MAIN,{noise:.18}],['uneven18known',MAIN,{noise:.18,vary:.18}],['taplate',MAIN,{tap:5}],['miss',MAIN,{miss:.05,lost:.03}],['missknown',MAIN,{miss:.05,learned:1}],['misshand',MAIN,{miss:.05,add:.05,learned:1}],['first',MAIN,{lost:.03,vary:.3}],['last',MAIN,{last:2}],['late3',MAIN,{slow:3}],['late5',MAIN,{slow:5}],['stop',MAIN,{stop:[40,10]}],['stop20',MAIN,{stop:[40,20]}],
  ['dead0',MAIN,{dead:0}],['dead30',MAIN,{dead:30}],['bad',MAIN,{answer:4,tap:3,miss:.03,slow:3,noise:.15,lost:.03}],['badknown','10,18,6,75',{answer:4,tap:3,miss:.03,noise:.15,learned:1}]]
 // RULES=card node tests/nantes-run.cjs write   measures only these ways of cooking again and leaves the other results alone.
 const ONLY=process.env.RULES?.split(',')

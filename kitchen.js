@@ -319,7 +319,7 @@
     const d = store.day;
     $('#graph').hidden = !m.view;
     if (!m.view) return;
-    const key = [Math.floor(now), d.events.length, m.ate, m.cold, d.date, innerWidth].join('|');
+    const key = [Math.floor(now), d.events.length, m.ate, m.cold, d.date, d.left, innerWidth].join('|');
     if (key === drawn) return;
     drawn = key;
     const point = (t, q) => ({ t, low: q.view.low, likely: q.view.likely, high: q.view.high, cooked: q.cooked });
@@ -329,7 +329,8 @@
       points.push(point(t, Kitchen.model(store.set, store.log, { ...d, events }, t)));
     }
     points.push(point(now, m));
-    Stage.chart($('#chart'), { open: d.open, close: ends(), meals: d.meals, points });
+    const truth = phase() === 'after' ? Kitchen.finish(store.set, store.log, d).ate : null;
+    Stage.chart($('#chart'), { open: d.open, close: ends(), meals: d.meals, points, truth });
   }
   function records() {
     const rows = store.log.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 8);
@@ -428,7 +429,7 @@
       panel({ tone: 'hot', title: 'Are the doors open?', why: 'WasteLens watches the line only after you press this. Until then it calls no tray. Then tap the groups that have eaten.' },
         [btn('open', 'The doors are open', 'main'), btn('off', 'No lunch today')]);
     } else if (!real && !d.off && now < s.open && load.asked > load.put) {
-      call('load ' + load.asked);
+      call('load ' + load.asked, true);
       panel(loadCall(load, d), [btn('loaded', load.trays === 1 ? 'It is in' : 'They are in', 'main', ` data-n="${load.asked}"`), btn('open', 'Open the doors'), btn('off', 'No lunch today')]);
     } else {
       panel(w, [stepper('Trays you heat first', hot), open, !real && d.cold > 0 && mute() && btn('loud', 'Turn the sound on')]);
@@ -437,16 +438,18 @@
     const stock = d.meals - d.cold * s.tray;
     rack({ k: { ...s, meals: d.meals }, ready: stock, stock, loads: [], oven: [] }, now);
   }
-  // Rings until it is answered, and shows itself once.
-  function call(what) {
-    nag();
+  // Shows itself once. Rings until it is answered, or only once if nothing goes wrong without an answer.
+  function call(what, once) {
+    if (!once) nag();
     if (store.day.shown === what) return;
+    if (once) ring();
     store.day.shown = what;
     scrollTo({ top: 0 });
   }
   // When the trays for the start have to go in.
   function loading(load, behind) {
     if (load.put >= load.count) return 'All of them are in.';
+    if (load.start < 0) return `This oven cannot heat ${num(load.hot)} trays in one morning. Check the kitchen you typed in.`;
     if (load.put) return `Load ${load.put + 1} of ${load.count} goes in at ${clock(load.next)}.`;
     if (!behind) return load.count > 1 ? `Put the first of ${load.count} loads in at ${clock(load.start)}.` : `Put ${load.hot === 1 ? 'it' : 'them'} in at ${clock(load.start)}.`;
     if (load.can >= load.hot) return `The first load was due at ${clock(load.start)}. There is still time if it goes in now.`;
@@ -464,7 +467,7 @@
   function beforeScene(groups, now) {
     const s = store.set, d = store.day;
     const owed = d.owed ? `<div class="fields">${field('owed', `How many ${d.owed.rest ? 'hot meals were left over' : 'people ate'} on ${spoken(d.owed.date)}?`)}</div>` : '';
-    const alone = d.alone ? `<p class="paper">Write this on paper: <b>if this phone stops, put ${d.cold === 1 ? 'the cold tray' : d.cold === 2 ? 'both cold trays' : `all ${d.cold} cold trays`} in at ${clock(d.alone)}.</b></p>` : '';
+    const alone = d.alone ? `<p class="paper">Write this on paper: <b>if this phone stops, ${d.cold > s.oven ? `start all ${d.cold} cold trays at ${clock(d.alone)}, ${num(s.oven)} at a time` : `put ${d.cold === 1 ? 'the cold tray' : d.cold === 2 ? 'both cold trays' : `all ${d.cold} cold trays`} in at ${clock(d.alone)}`}.</b></p>` : '';
     const timer = d.timing == null ? btn('time', 'Time a tray now', 'plain')
       : `${btn('timed', `Tap when the tray is hot (${Math.max(0, Math.floor(now - d.timing))} min)`)} ${btn('untimed', 'Stop timing', 'plain')}`;
     const kitchen = `${d.cold && !paper ? `<p>${btn('card', 'No phone in the kitchen? Use the paper card', 'plain')}</p>` : ''}
@@ -478,11 +481,12 @@
         <li>Leave the cold trays in the fridge until they are called.</li>
         <li>Check the temperature of every tray, as your food rules ask.</li>
         <li>Heat special diets as you always do, and leave them out of these numbers.</li>
-        <li>Keep this screen on and close to you. It rings when a tray is due.</li>
+        <li>Keep this page open, the screen on and the phone close to you. It rings when a tray is due. If you lock the phone or open another app, it may not ring.</li>
         <li>Trust your eyes. If the food looks low and WasteLens has not called, heat a tray anyway.</li>
         <li>No real kitchen has tested WasteLens yet, so keep your usual backup meals.</li>
       </ul>
-      ${sleepy && !real ? SLEEPY : ''}${paper ? card() : ''}${real ? '' : kitchen}`;
+      ${sleepy && !real ? SLEEPY : ''}${paper ? card() : ''}${real ? '' : kitchen}
+      ${real || mute() ? '' : `<p>${btn('sound', 'Turn the sound off for today', 'plain')}</p>`}`;
   }
   // For a kitchen without a phone: one line for each group, one column for each cold tray.
   function card() {
@@ -552,7 +556,7 @@
       if (!up) ring();
     }
     const adds = m.k.lost >= .005 && m.cold > 0 ? ` Some meals are never tapped, so WasteLens adds ${Math.max(1, Math.round(m.k.lost * 100))} for every 100.` : '';
-    const alone = m.cold > 0 && d.alone ? ` If this phone stops, put the cold trays in at ${clock(d.alone)}, or at once if it is later.` : '';
+    const alone = m.cold > 0 && d.alone ? ` If this phone stops, put the cold trays in at ${clock(d.alone)}${m.cold > m.k.oven ? `, ${num(m.k.oven)} at a time` : ''}, or at once if it is later.` : '';
     const need = m.cold > 0 || !m.counts.length;
     scene(`${banner()}<h2>${need ? 'Tap each group when it has eaten' : 'Tap only if you want to'}</h2>${tiles(m.groups, 'live', now)}${sheet(m.groups, 'live')}
       <p class="small">${need ? 'Count every meal served, second helpings too.' : 'Taps still teach WasteLens how big each group is, and it can warn you when food may run out.'}${adds}${alone}</p>${sleepy && !real ? SLEEPY : ''}

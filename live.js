@@ -16,15 +16,15 @@ const Live = (() => {
     spread: .09, // how far today may drift from a recent lunch
     odd: .1, // share of lunches that look like nothing recent: a trip, a virus, a match
     vary: .12, // how much a class differs from its usual size on the day
-    watch: .55, // on a day when even the last tray is more likely than this to be needed, heat everything and leave the cook alone
+    watch: .4, // on a day when even the last tray is more likely than this to be needed, heat everything and leave the cook alone
     care: 20, // rather heat this many meals for nothing than send one person away
     certain: .85, // heat a tray without waiting once it is this likely to be needed
-    pair: 2, // two or more at a time, so that the cook is not called for every single tray
+    pair: 3, // three or more at a time, so that the cook is not called for every single tray
     sure: .9, // plan for a fairly busy lunch when working out when food runs out
     slack: .25, // plan for every tray to take this much longer than it should
     answer: 2, // plan for the cook to need these minutes to answer a call
     spare: 3, // and keep these minutes in hand, unless the kitchen asks for more
-    batch: 3, // trays due within these minutes of each other go in together
+    batch: 6, // trays due within these minutes of each other go in together
     lost: .03, // share of the meals served that nobody taps, until a kitchen's own leftovers show how many it is there
     quiet: .02, // below this chance of needing more, stop
     ahead: 1.5, // the paper card looks this many groups ahead

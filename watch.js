@@ -68,18 +68,24 @@
     const here = base.reduce((a, b, i) => a + (line.sizes[i] ? b : 0), 0) / sum;
     const p = Live.plan(k, Live.expect(x.past, x.meals, x.lately), here);
     const away = line.sizes.filter(n => !n).length;
-    film.first = Stage.first(k, x.past, p, Stage.dayName(x.date) + 's', away, ['class', 'classes']);
+    film.first = Stage.first(k, x.past, p, Stage.dayName(x.date) + 's', away, ['class', 'classes'], true);
     film.first.why = film.first.why.replace('Your last', 'The last').replace('your last', 'the last');
     $('#where').textContent = Stage.school(x.name) + ', ' + Stage.longDate(x.date);
     $('#facts').textContent = `${num(x.meals)} chilled meals, ${K.tray} to a tray. The oven takes ${K.oven} trays and needs ${K.cook} minutes.`;
     const o = REPLAY.others;
     $('#others').textContent = x.name === REPLAY.name && x.date === REPLAY.first
-      ? ` In ${num(o.times)} other made-up lines for this day, heating more when it looks low ran out ${num(o.low)} times,`
-        + ` and WasteLens ${o.live ? many(o.live, 'time') : 'never'}.`
+      ? ` In ${num(o.times)} other made-up lines for this day, heating more when it looks low ran out ${num(o.low)} times.`
+        + ` With two trays in reserve it ran out ${num(o.eye)} times, and WasteLens ${o.live ? many(o.live, 'time') : 'never'}.`
       : '';
+    // Which classes stayed away is a guess too, and here it decides the day.
+    if (away && !mine) {
+      const blind = Live.plan(k, Live.expect(x.past, x.meals, x.lately), 1);
+      $('#others').textContent += ` That ${many(away, 'class', 'classes')} stayed away is also our guess, and WasteLens is told before lunch.`
+        + (p.cold && !blind.cold ? ' Without that, it would have heated everything.' : '');
+    }
     const i = x.name === REPLAY.name ? rows.findIndex(r => r.d.date === x.date) : -1;
     if (i >= 0)
-      $('#facts').textContent += rows[i].held ? ' This is a quiet day. On most days WasteLens says before lunch: heat everything, nothing to tap.' : '';
+      $('#facts').textContent += rows[i].held && !mine ? ' This is a quiet day. On most days WasteLens says before lunch: heat everything, nothing to tap.' : '';
     $('#line').innerHTML = line.sizes.map((n, i) => `<li><b>Class ${i + 1}</b><span></span></li>`).join('');
     const last = film.live.frames.length - 1;
     $('#marks').innerHTML = film.live.frames.map((f, i) => called(i) ? `<i style="left:${i / last * 100}%"></i>` : '').join('');
@@ -442,9 +448,9 @@
     load(play ? random() : x || FIRST);
   }
 
-  // One school year: every lunch, cooked in each way. The twelve numbers come from Trial.brief.
+  // One school year: every lunch, cooked in each way. The fourteen numbers come from Trial.brief.
   const rows = REPLAY.lunches.map(d => {
-    const [held, a, b, cold, c, e, f, g, h, i, m, n] = d.is;
+    const [held, a, b, cold, c, e, f, g, h, i, m, n, o, q] = d.is;
     return {
       d,
       held,
@@ -453,6 +459,7 @@
       low: { left: f, short: g },
       pencil: { left: h, short: i },
       card: { left: m, short: n },
+      eye: { left: o, short: q },
     };
   });
   const quiet = r => r.live.cold > 0;
@@ -470,8 +477,8 @@
     $('#title-year').textContent = `One school year, ${rows.length} lunches`;
     $('#most').textContent = `On ${calm} of these days WasteLens said before lunch: heat everything, nobody has to tap. On the other ${rows.length - calm} the cook tapped the classes. On ${n} of those, trays stayed cold: ${num(cold)} in all.`;
     $('#sum').textContent = `So ${num(total('live', 'left'))} hot meals were left over in the year, not ${num(total('all', 'left'))}, and ${without('live')}.`;
-    $('#rivals').textContent = `Heating more only when food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. `
-      + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}. But then somebody has to count on every one of these days.`;
+    $('#rivals').textContent = `Heating more when the food looks low left ${num(total('low', 'left'))}, but ${num(extra('low'))} children got no lunch. With two trays always in reserve it was ${num(total('eye', 'left'))}, and ${without('eye')}. `
+      + `A sum with a pencil after each class left ${num(total('pencil', 'left'))}, and ${without('pencil')}. But then somebody has to count nearly every day.`;
     $('#span').textContent = `${Stage.school(REPLAY.name)}: every lunch from ${plainDay(rows[0].d.date)} to ${plainDay(rows.at(-1).d.date)}, except days when most of the city stayed home.`;
     $('#lunch').max = rows.length - 1;
     $('#lunches').innerHTML = table(['Day', 'Ordered', 'Came', 'Left over, all heated', 'Left over, WasteLens'],
@@ -525,7 +532,7 @@
     let text = r.all.left ? `${num(r.all.left)} left over either way.` : 'Nothing left over either way.';
     if (gap)
       text = `${num(r.live.left)} hot meals left over, not ${num(r.all.left)}.`;
-    if (r.all.left >= 40 && r.live.left > .7 * r.all.left)
+    if (r.all.left >= 25 && r.live.left > .7 * r.all.left)
       text += ` Nobody saw this coming: the ${Stage.dayName(r.d.date)}s before fed ${num(Math.min(...before))} to ${num(Math.max(...before))},`
         + (r.held ? ` so only ${many(r.held, 'tray')} had been kept cold.` : ' so everything was heated.');
     $('#that').textContent = `${short(r.d.date)}: ${num(r.d.n)} people came, for ${num(r.d.meals)} meals. ${text}`;

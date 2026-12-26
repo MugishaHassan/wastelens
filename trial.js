@@ -87,7 +87,8 @@ const Trial = (() => {
     const base = TN.school(x.name, x.usual), r = TN.rng(TN.hash(x.name) + 1);
     // o.last: the last class is this many times its usual size today.
     const today = o.last ? base.map((b, i) => i === base.length - 1 ? b * o.last : b) : base;
-    const away = TN.hash(x.date + x.name) % 2 === 1; // on every second day whole classes are away
+    // On every second day whole classes are away. o.present: never, so only the classes themselves get smaller.
+    const away = !o.present && TN.hash(x.date + x.name) % 2 === 1;
     return {
       shares: o.unknown ? null : base.map(b => b * (1 + .05 * TN.gauss(r))),
       sizes: TN.classes(today, x.n, x.usual, TN.hash(x.name + x.date), away, o.noise),
@@ -116,13 +117,14 @@ const Trial = (() => {
     eaten: 0,
     all: { left: 0, short: 0 },
     low: { left: 0, short: 0 },
+    eye: { left: 0, short: 0 },
     live: { left: 0, short: 0, days: 0, cold: 0, calls: 0, held: 0, waits: 0, waitMin: 0, kept: 0, rings: 0 },
     best: { left: 0, short: 0 },
     recount: { left: 0, short: 0, days: 0 },
     card: { left: 0, short: 0, days: 0 },
   });
 
-  function add(t, x, kitchen, o, rules = ['low', 'live', 'recount', 'card', 'best']) {
+  function add(t, x, kitchen, o, rules = ['low', 'eye', 'live', 'recount', 'card', 'best']) {
     // No bookings: cook for the busiest recent lunch.
     if (o.order === 'busiest')
       x = { ...x, meals: Math.max(...x.past.map(r => r.n)), past: x.past.map(r => ({ n: r.n })) };
@@ -152,7 +154,7 @@ const Trial = (() => {
   }
 
   // The same day with other made-up classes and minutes: in how many of them did the food run out?
-  function others(x, times, rules = ['low', 'live']) {
+  function others(x, times, rules = ['low', 'eye', 'live']) {
     const base = TN.school(x.name, x.usual), out = { times };
     for (const r of rules)
       out[r] = 0;
@@ -166,7 +168,7 @@ const Trial = (() => {
     return out;
   }
 
-  // One lunch as twelve numbers for the first page: trays held back, then meals left over and people without one for each way of cooking
+  // One lunch as fourteen numbers for the first page: trays held back, then meals left over and people without one for each way of cooking
   // (after the first way, WasteLens, also the trays that stayed cold).
   function brief(x) {
     const line = sizes(x);
@@ -177,7 +179,8 @@ const Trial = (() => {
     const l = one(x, 'low', KITCHEN, {}, line);
     const p = one(x, 'recount', KITCHEN, {}, line);
     const c = one(x, 'card', KITCHEN, {}, line);
-    return [held, w.left, w.short, w.cold, a.left, a.short, l.left, l.short, p.left, p.short, c.left, c.short];
+    const e = one(x, 'eye', KITCHEN, {}, line);
+    return [held, w.left, w.short, w.cold, a.left, a.short, l.left, l.short, p.left, p.short, c.left, c.short, e.left, e.short];
   }
 
   return { KITCHEN, USUAL, copied, lunches, sizes, hours, start, one, others, brief, blank, add, iso };

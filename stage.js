@@ -32,7 +32,8 @@ const Stage = (() => {
 
   // The first call, before the doors open.
   // past: earlier lunches, {n, meals}. away: how many groups are away. more: today's order is bigger than theirs, so more people are expected.
-  function first(k, past, p, who = 'lunches', away = 0, group = ['group', 'groups']) {
+  // ready: the doors are about to open, and the first trays are hot already.
+  function first(k, past, p, who = 'lunches', away = 0, group = ['group', 'groups'], ready = false) {
     const hot = Math.ceil(p.first / k.tray);
     const counts = past.map(r => r.n);
     const low = Math.min(...counts);
@@ -43,7 +44,7 @@ const Stage = (() => {
     if (p.cold)
       return {
         tone: 'cold',
-        title: `Heat ${many(hot, 'tray')}. Keep ${num(p.cold)} cold.`,
+        title: ready ? `${many(hot, 'tray')} hot. Keep ${num(p.cold)} cold.` : `Heat ${many(hot, 'tray')}. Keep ${num(p.cold)} cold.`,
         why: `${fed} So only ${hot === 1 ? '1 tray is' : `${num(hot)} trays are`} almost sure to be needed.`,
       };
     const why = {
@@ -51,7 +52,7 @@ const Stage = (() => {
       slow: 'A tray takes too long to heat once this lunch has started.',
       big: 'There are too few trays to hold one back.',
     };
-    return { tone: 'hot', title: `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray will probably be needed'
+    return { tone: 'hot', title: ready ? `All ${many(hot, 'tray')} are hot` : `Heat all ${many(hot, 'tray')}`, why: why[p.why] ?? fed + ' So every tray will probably be needed'
       + (p.tight ? ', and that may not be enough. Get your backup meals ready.' : '. Nobody has to tap during lunch.') };
   }
 
